@@ -66,15 +66,40 @@ public struct FajrClubApp: App {
         let work = Task { @MainActor in
             let prefs = UserPreferencesStore.load()
             let engine = PrayerEngine()
+            let isPro = FocusShieldStateStore.cachedIsPro
             let location = prefs.manualLocation
                 ?? SharedLastGPSLocationStore.load()
                 ?? SharedScheduleSnapshotStore.load()?.schedule.location
                 ?? .chapelHill
+
             let alarmService = FajrAlarmService(observeSystemUpdates: false)
             await alarmService.syncRollingSchedule(
                 engine: engine,
                 location: location,
+                preferences: prefs,
+                isPro: isPro
+            )
+
+            let notificationService = PrayerNotificationService()
+            await notificationService.syncPrayerReminders(
+                engine: engine,
+                location: location,
                 preferences: prefs
+            )
+
+            let computed = engine.nextPrayer(
+                after: .now,
+                location: location,
+                method: prefs.calculationMethod,
+                madhhab: prefs.asrMadhhab,
+                highLatitudeRule: prefs.highLatitudeRule,
+                adjustments: prefs.adjustments
+            )
+            let focusShield = FocusShieldService()
+            focusShield.syncSchedules(
+                todaySchedule: computed.today,
+                tomorrowSchedule: computed.tomorrow,
+                isPro: isPro
             )
             task.setTaskCompleted(success: true)
         }
