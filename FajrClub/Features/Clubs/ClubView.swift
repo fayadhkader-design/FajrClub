@@ -15,6 +15,7 @@ public struct ClubView: View {
     @State private var newClubCampus = ""
     @State private var copiedCode: String?
     @State private var clubPendingLeave: FajrClubGroup?
+    @State private var clubForShareCard: FajrClubGroup?
 
     public init() {}
 
@@ -72,6 +73,13 @@ public struct ClubView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             createClubSheet
+        }
+        .sheet(item: $clubForShareCard) { club in
+            ClubShareCardSheet(
+                club: club,
+                todayISO: todayISO,
+                hijriDate: IslamicCalendarHelper.hijriDateString(for: .now, dayOffset: appState.preferences.hijriDayOffset)
+            )
         }
         .alert(
             "Leave \(clubPendingLeave?.name ?? "Club")?",
@@ -259,9 +267,10 @@ public struct ClubView: View {
                 )
                 .disabled(currentUserCheckedIn)
 
-                ShareLink(
-                    item: "Join my FajrClub circle (\(club.name)) with code \(club.code). \(AppConstants.Legal.websiteURL.absoluteString)"
-                ) {
+                Button {
+                    HapticEngine.light()
+                    clubForShareCard = club
+                } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.body)
                         .foregroundStyle(FajrTheme.textPrimary)
@@ -271,6 +280,8 @@ public struct ClubView: View {
                                 .fill(FajrTheme.surfaceElevated)
                         )
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Share club card")
             }
 
             FajrHairline()
@@ -470,5 +481,147 @@ public struct ClubView: View {
             feedbackMessage = error.localizedDescription
             HapticEngine.warning()
         }
+    }
+}
+
+private struct ClubShareCardSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let club: FajrClubGroup
+    let todayISO: String
+    let hijriDate: String
+
+    private var awakeCount: Int {
+        club.awakeCount(todayISO: todayISO)
+    }
+
+    private var cardView: some View {
+        let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
+        let surface = Color(red: 0.098, green: 0.098, blue: 0.112)
+        let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+        let sage = Color(red: 0.345, green: 0.659, blue: 0.510)
+        let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+        let secondary = Color(red: 0.647, green: 0.631, blue: 0.604)
+
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                Text("FajrClub")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(copper)
+                Spacer()
+                Text(hijriDate)
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(club.name)
+                    .font(.system(.title2, design: .serif, weight: .semibold))
+                    .foregroundStyle(ink)
+                if !club.campusOrMasjid.isEmpty {
+                    Text(club.campusOrMasjid)
+                        .font(.footnote)
+                        .foregroundStyle(secondary)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("\(awakeCount) of \(club.members.count) awake for Fajr today")
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(awakeCount > 0 ? sage : secondary)
+
+                HStack(spacing: 10) {
+                    ForEach(club.sortedLeaderboard.prefix(6)) { member in
+                        let awake = member.isAwakeToday(todayISO: todayISO)
+                        ZStack {
+                            Circle()
+                                .fill(awake ? sage.opacity(0.18) : surface)
+                                .frame(width: 36, height: 36)
+                            Circle()
+                                .stroke(awake ? sage : Color.white.opacity(0.12), lineWidth: awake ? 1.5 : 0.75)
+                                .frame(width: 36, height: 36)
+                            Text(initials(for: member.displayName))
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(awake ? sage : secondary)
+                        }
+                    }
+                }
+            }
+
+            Rectangle()
+                .fill(Color.white.opacity(0.10))
+                .frame(height: 0.5)
+
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Join with code")
+                        .font(.caption2)
+                        .foregroundStyle(secondary)
+                    Text(club.code)
+                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(copper)
+                }
+                Spacer()
+                Text("20% supports MSA Iftar")
+                    .font(.caption2)
+                    .foregroundStyle(secondary)
+            }
+        }
+        .padding(24)
+        .frame(width: 340)
+        .background(canvas)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
+        )
+    }
+
+    @MainActor
+    private var renderedImage: UIImage {
+        let renderer = ImageRenderer(content: cardView)
+        renderer.scale = 3.0
+        return renderer.uiImage ?? UIImage()
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                cardView
+                    .padding(.top, 8)
+
+                ShareLink(
+                    item: Image(uiImage: renderedImage),
+                    preview: SharePreview("\(club.name) · FajrClub", image: Image(uiImage: renderedImage))
+                ) {
+                    Label("Share Image Card", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(FajrPrimaryButtonStyle())
+
+                ShareLink(
+                    item: "Join \(club.name) on FajrClub with code \(club.code). \(AppConstants.Legal.websiteURL.absoluteString)"
+                ) {
+                    Text("Share Text Invite")
+                }
+                .buttonStyle(FajrSecondaryButtonStyle())
+
+                Spacer()
+            }
+            .padding(20)
+            .background(FajrDawnCanvas())
+            .navigationTitle("Share Club")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func initials(for name: String) -> String {
+        let parts = name.split(separator: " ").prefix(2)
+        let chars = parts.compactMap { $0.first }.map { String($0).uppercased() }
+        return chars.isEmpty ? "?" : chars.joined()
     }
 }
