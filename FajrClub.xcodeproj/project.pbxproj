@@ -75,6 +75,7 @@
 		E83EC73F0841B1291AC1DA40 /* PrivacyInfo.xcprivacy */ = {isa = PBXBuildFile; fileRef = FB68D9EB75082EEC3DCE8653 /* PrivacyInfo.xcprivacy */; };
 		F1E003A493263FDB536254D7 /* AlarmAndSnapshotTests.swift */ = {isa = PBXBuildFile; fileRef = 31362E873958FFE7E5E07DE2 /* AlarmAndSnapshotTests.swift */; };
 		A1B7CC72C7D7E7FBC9B349D5 /* ClubAndAffiliateTests.swift */ = {isa = PBXBuildFile; fileRef = 23E7602E37C321E3CB30B043 /* ClubAndAffiliateTests.swift */; };
+		656B66799356E0E2D6CF234A /* FocusShieldAndProTests.swift */ = {isa = PBXBuildFile; fileRef = F94C74C1205DD7D1F2EACB6F /* FocusShieldAndProTests.swift */; };
 		FBAB2D80FF35BDC5A7B3D5FB /* PrayerEngineTests.swift */ = {isa = PBXBuildFile; fileRef = 1745F0ADA6FCC28B695FCF2C /* PrayerEngineTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -180,6 +181,7 @@
 		EEF6EC339F949A0752977D6D /* ShieldConfigurationExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ShieldConfigurationExtension.swift"; path = "FajrClubShieldConfig/ShieldConfigurationExtension.swift"; sourceTree = SOURCE_ROOT; };
 		31362E873958FFE7E5E07DE2 /* AlarmAndSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AlarmAndSnapshotTests.swift"; path = "FajrClubTests/AlarmAndSnapshotTests.swift"; sourceTree = SOURCE_ROOT; };
 		23E7602E37C321E3CB30B043 /* ClubAndAffiliateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ClubAndAffiliateTests.swift"; path = "FajrClubTests/ClubAndAffiliateTests.swift"; sourceTree = SOURCE_ROOT; };
+		F94C74C1205DD7D1F2EACB6F /* FocusShieldAndProTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FocusShieldAndProTests.swift"; path = "FajrClubTests/FocusShieldAndProTests.swift"; sourceTree = SOURCE_ROOT; };
 		1745F0ADA6FCC28B695FCF2C /* PrayerEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PrayerEngineTests.swift"; path = "FajrClubTests/PrayerEngineTests.swift"; sourceTree = SOURCE_ROOT; };
 		25EC42CB8075CB80DCBC1874 /* FajrAlarmLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrAlarmLiveActivityWidget.swift"; path = "FajrClubWidgets/FajrAlarmLiveActivityWidget.swift"; sourceTree = SOURCE_ROOT; };
 		F6166E4174C98314DC44F885 /* FajrClubWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "FajrClubWidgets.entitlements"; path = "FajrClubWidgets/FajrClubWidgets.entitlements"; sourceTree = SOURCE_ROOT; };
@@ -482,6 +484,7 @@
 			children = (
 				31362E873958FFE7E5E07DE2 /* AlarmAndSnapshotTests.swift */,
 				23E7602E37C321E3CB30B043 /* ClubAndAffiliateTests.swift */,
+				F94C74C1205DD7D1F2EACB6F /* FocusShieldAndProTests.swift */,
 				1745F0ADA6FCC28B695FCF2C /* PrayerEngineTests.swift */,
 			);
 			name = FajrClubTests;
@@ -842,6 +845,7 @@
 			files = (
 				F1E003A493263FDB536254D7,
 				A1B7CC72C7D7E7FBC9B349D5,
+				656B66799356E0E2D6CF234A,
 				FBAB2D80FF35BDC5A7B3D5FB,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
