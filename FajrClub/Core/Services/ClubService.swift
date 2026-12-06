@@ -1,5 +1,13 @@
+import CryptoKit
 import Foundation
 import Observation
+
+public enum AffiliateAttributionHasher {
+    public static func sha256Hex(originalTransactionID: UInt64) -> String {
+        let digest = SHA256.hash(data: Data("fajrclub.txn.\(originalTransactionID)".utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+}
 
 public struct ClubMember: Codable, Hashable, Sendable, Identifiable {
     public var id: String { userID }
@@ -117,7 +125,10 @@ public protocol ClubServicing: AnyObject {
     func joinClub(code: String, displayName: String) async throws -> FajrClubGroup
     func createClub(name: String, campusOrMasjid: String, displayName: String) async throws -> FajrClubGroup
     func recordFajrCheckIn(clubID: UUID, localDateISO: String) async throws
+    func leaveClub(clubID: UUID) async throws
+    func updateDisplayName(_ newName: String) async throws
     func validateAffiliateCode(_ code: String) async -> AffiliatePartner?
+    func recordAffiliateAttribution(code: String, productID: String, originalTransactionID: UInt64, environment: String) async
     func deleteMyClubData() async throws
 }
 
@@ -241,6 +252,25 @@ public actor SupabaseRESTClient {
             throw ClubServiceError.networkFailure(body)
         }
         return data
+    }
+
+    public func callPublicRPC(name: String, payload: [String: Any]) async -> Bool {
+        guard let bodyData = try? JSONSerialization.data(withJSONObject: payload) else {
+            return false
+        }
+        let url = baseURL.appendingPathComponent("rest/v1/rpc/\(name)")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue(anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = bodyData
+
+        guard let (_, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            return false
+        }
+        return true
     }
 
     public func fetchJoinedClubs() async throws -> [FajrClubGroup] {
@@ -533,12 +563,76 @@ public final class FajrClubService: ClubServicing {
         }
     }
 
+    public func leaveClub(clubID: UUID) async throws {
+        lastError = nil
+        if let supabaseClient {
+            isSyncing = true
+            defer { isSyncing = false }
+            _ = try await supabaseClient.callRPC(
+                name: "leave_club",
+                payload: ["p_club_id": clubID.uuidString]
+            )
+            joinedClubs = try await supabaseClient.fetchJoinedClubs()
+            return
+        }
+
+        joinedClubs.removeAll { $0.id == clubID }
+        persistLocalClubs()
+    }
+
+    public func updateDisplayName(_ newName: String) async throws {
+        lastError = nil
+        let clean = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+
+        if let supabaseClient {
+            if !joinedClubs.isEmpty {
+                isSyncing = true
+                defer { isSyncing = false }
+                _ = try await supabaseClient.callRPC(
+                    name: "update_my_display_name",
+                    payload: ["p_display_name": clean]
+                )
+                joinedClubs = try await supabaseClient.fetchJoinedClubs()
+            }
+            return
+        }
+
+        for i in joinedClubs.indices {
+            if let mIdx = joinedClubs[i].members.firstIndex(where: \.isCurrentUser) {
+                joinedClubs[i].members[mIdx].displayName = clean
+            }
+        }
+        persistLocalClubs()
+    }
+
     public func validateAffiliateCode(_ code: String) async -> AffiliatePartner? {
         let normalized = AffiliateCodeNormalizer.normalize(code)
         if let supabaseClient, let remote = await supabaseClient.lookupAffiliateCode(normalized) {
             return remote
         }
         return AffiliatePartner.knownPartners[normalized]
+    }
+
+    public func recordAffiliateAttribution(
+        code: String,
+        productID: String,
+        originalTransactionID: UInt64,
+        environment: String
+    ) async {
+        guard let supabaseClient else { return }
+        let normalized = AffiliateCodeNormalizer.normalize(code)
+        guard normalized.count >= 3 else { return }
+        let hash = AffiliateAttributionHasher.sha256Hex(originalTransactionID: originalTransactionID)
+        _ = await supabaseClient.callPublicRPC(
+            name: "record_affiliate_attribution",
+            payload: [
+                "p_code": normalized,
+                "p_product_id": productID,
+                "p_transaction_hash": hash,
+                "p_environment": environment
+            ]
+        )
     }
 
     public func deleteMyClubData() async throws {
