@@ -12,13 +12,16 @@ public enum MainTab: Hashable, Sendable {
 }
 
 /// Central @MainActor coordinator tying together local astronomy, CoreLocation/Qibla,
-/// AlarmKit Silent-Mode scheduling, ActivityKit Live Activities, StoreKit 2, and MSA Clubs.
+/// AlarmKit Silent-Mode scheduling, ActivityKit Live Activities, FamilyControls Focus Shield,
+/// local Adhan notifications, StoreKit 2, and MSA Clubs.
 @MainActor
 @Observable
 public final class AppState {
     public let engine = PrayerEngine()
     public let locationService = LocationQiblaService()
     public let alarmService = FajrAlarmService()
+    public let notificationService = PrayerNotificationService()
+    public let focusShieldService = FocusShieldService()
     public let liveActivityService = LiveActivityService()
     public let subscriptionService = StoreKitSubscriptionService()
     public let clubService = FajrClubService()
@@ -28,6 +31,7 @@ public final class AppState {
             UserPreferencesStore.save(preferences)
             locationService.manualLocationOverride = preferences.manualLocation
             recalculateSchedule()
+            syncFocusShield()
         }
     }
 
@@ -35,7 +39,8 @@ public final class AppState {
     public var showPaywall: Bool = false
     public var paywallContextHeadline: String = "Wake up for Fajr. Lock in for Ramadan."
     public var showWakeMissionSheet: Bool = false
-    public var activeMissionType: WakeMissionType = .morningDhikr
+    public var showFocusShieldSheet: Bool = false
+    public var activeMissionType: WakeMissionType = .tapAwake
 
     public private(set) var todaySchedule: PrayerSchedule
     public private(set) var tomorrowSchedule: PrayerSchedule
@@ -67,21 +72,34 @@ public final class AppState {
         self.locationService.manualLocationOverride = loaded.manualLocation
         self.locationService.onLocationChanged = { [weak self] _ in
             self?.recalculateSchedule()
+            self?.syncFocusShield()
             Task { @MainActor [weak self] in
                 await self?.syncAlarms()
+                await self?.syncNotifications()
             }
         }
+        self.notificationService.onDeepLinkTapped = { [weak self] url in
+            self?.handleDeepLink(url)
+        }
+    }
+
+    public var streakFreezeActive: Bool {
+        subscriptionService.isPro && preferences.streakFreezeEnabled
     }
 
     public func bootstrap() async {
         recalculateSchedule()
         await subscriptionService.loadProductsAndEntitlements()
+        FocusShieldStateStore.cachedIsPro = subscriptionService.isPro
         await clubService.loadJoinedClubs()
+        focusShieldService.refreshState()
         if preferences.hasCompletedOnboarding {
             if preferences.manualLocation == nil && locationService.authorizationStatus == .authorizedWhenInUse {
                 locationService.requestLocationPermissionAndFix()
             }
             await syncAlarms()
+            await syncNotifications()
+            syncFocusShield()
         }
         checkPendingMissionTrigger()
     }
@@ -109,7 +127,24 @@ public final class AppState {
         await alarmService.syncRollingSchedule(
             engine: engine,
             location: locationService.activeLocation,
+            preferences: preferences,
+            isPro: subscriptionService.isPro
+        )
+    }
+
+    public func syncNotifications() async {
+        await notificationService.syncPrayerReminders(
+            engine: engine,
+            location: locationService.activeLocation,
             preferences: preferences
+        )
+    }
+
+    public func syncFocusShield() {
+        focusShieldService.syncSchedules(
+            todaySchedule: todaySchedule,
+            tomorrowSchedule: tomorrowSchedule,
+            isPro: subscriptionService.isPro
         )
     }
 
@@ -132,6 +167,10 @@ public final class AppState {
         if liveActivityService.isActive {
             await liveActivityService.endAll()
         } else {
+            guard subscriptionService.isPro else {
+                presentPaywall(headline: "Unlock Dynamic Island & Ramadan Live Activities")
+                return
+            }
             await liveActivityService.startOrUpdate(
                 nextPrayer: nextPrayer,
                 today: todaySchedule,
@@ -158,7 +197,8 @@ public final class AppState {
     }
 
     public func openWakeMission(mission: WakeMissionType? = nil) {
-        activeMissionType = mission ?? preferences.wakeMission
+        let candidate = mission ?? preferences.wakeMission
+        activeMissionType = (candidate.isPro && !subscriptionService.isPro) ? .tapAwake : candidate
         showWakeMissionSheet = true
     }
 
@@ -184,6 +224,9 @@ public final class AppState {
             selectedTab = .alarm
         case "clubs":
             selectedTab = .clubs
+        case "shield", "shield-unlock":
+            focusShieldService.refreshState()
+            showFocusShieldSheet = true
         default:
             selectedTab = .today
         }
@@ -191,6 +234,7 @@ public final class AppState {
 
     public func completeWakeMission(modelContext: ModelContext) async {
         alarmService.completeWakeMissionAndCancelFailsafe()
+        focusShieldService.liftAfterPrayerCheckInIfAllowed()
 
         let todayISO = SharedAlarmStateStore.isoDayString()
         let descriptor = FetchDescriptor<DailyPrayerLog>(

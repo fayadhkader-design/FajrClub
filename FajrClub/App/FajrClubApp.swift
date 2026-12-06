@@ -34,8 +34,10 @@ public struct FajrClubApp: App {
                         appState.recalculateSchedule()
                         appState.checkPendingMissionTrigger()
                         appState.liveActivityService.syncActiveFlag()
+                        appState.focusShieldService.refreshState()
                         Task {
                             await appState.syncAlarms()
+                            await appState.syncNotifications()
                         }
                     } else if newPhase == .background {
                         scheduleNextBackgroundRefresh()
