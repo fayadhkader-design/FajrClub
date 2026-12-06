@@ -1,10 +1,12 @@
 import FamilyControls
 import SwiftUI
+import UIKit
 
 /// Full Salah & Pre-Fajr Focus Shield control center powered by Apple's
 /// FamilyControls, ManagedSettings, and DeviceActivity frameworks.
 public struct FocusShieldView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openURL) private var openURL
 
     @State private var showActivityPicker = false
     @State private var draftSelection = FamilyActivitySelection()
@@ -44,6 +46,9 @@ public struct FocusShieldView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
                     statusHeroCard
+                    if !appState.notificationService.isAuthorized {
+                        notificationGuardrailCard
+                    }
                     appSelectionCard
                     bedtimeShieldCard
                     salahWindowsCard
@@ -59,6 +64,7 @@ public struct FocusShieldView: View {
         .onAppear {
             shield.refreshState()
             draftSelection = shield.selection
+            Task { await appState.notificationService.refreshAuthorizationStatus() }
         }
         .familyActivityPicker(
             headerText: appState.subscriptionService.isPro
@@ -209,6 +215,48 @@ public struct FocusShieldView: View {
                     .foregroundStyle(FajrTheme.textMuted)
             }
         }
+    }
+
+    // MARK: - Notification Guardrail for 2-Tap Shield Unlock
+
+    private var notificationGuardrailCard: some View {
+        let isDenied = appState.notificationService.authorizationStatus == .denied
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "bell.badge.fill")
+                    .foregroundStyle(FajrTheme.horizonGold)
+                Text("Enable Notifications for 2-Tap Unlock")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(FajrTheme.textPrimary)
+            }
+
+            Text("Apple blocks Screen Time shields from opening apps directly. Allowing notifications lets tapping \"I'm Ready to Pray\" drop an instant banner that jumps right back into FajrClub.")
+                .font(.caption)
+                .foregroundStyle(FajrTheme.textSecondary)
+
+            Button {
+                if isDenied {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                } else {
+                    Task {
+                        let granted = await appState.notificationService.requestAuthorization()
+                        if granted {
+                            await appState.syncNotifications()
+                        }
+                    }
+                }
+            } label: {
+                Label(
+                    isDenied ? "Open iOS Settings" : "Enable Unlock Notifications",
+                    systemImage: isDenied ? "gearshape.fill" : "bell.fill"
+                )
+            }
+            .buttonStyle(FajrSecondaryButtonStyle())
+        }
+        .padding(16)
+        .fajrCard(accentBorder: FajrTheme.horizonGold.opacity(0.4))
     }
 
     // MARK: - App & Category Selection
