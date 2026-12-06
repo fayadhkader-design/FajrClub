@@ -88,14 +88,14 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
             return .result()
         }
 
-        let retries = SharedAlarmStateStore.failsafeRetryCount
+        let retries = SharedAlarmStateStore.failsafeRetryCount(forDateISO: prayerDateISO)
         guard retries < 3 else {
-            // Safety cap reached — prevent infinite lockout
+            // Safety cap reached for this morning — prevent infinite lockout
             return .result()
         }
 
         let mission = WakeMissionType(rawValue: missionRawValue) ?? .morningDhikr
-        SharedAlarmStateStore.failsafeRetryCount = retries + 1
+        let attemptNumber = SharedAlarmStateStore.incrementFailsafeRetryCount(forDateISO: prayerDateISO)
         SharedAlarmStateStore.pendingMissionType = mission
         SharedAlarmStateStore.pendingMissionTrigger = true
 
@@ -140,7 +140,7 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
 
         let metadata = FajrAlarmMetadata(
             kind: .failsafeReRing,
-            label: "Fajr Failsafe #\(retries + 1)",
+            label: "Fajr Failsafe #\(attemptNumber)",
             mission: mission,
             prayerDateISO: prayerDateISO,
             failsafeEnabled: true

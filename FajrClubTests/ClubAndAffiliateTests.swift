@@ -48,7 +48,7 @@ final class ClubAndAffiliateTests: XCTestCase {
         try await service.deleteMyClubData()
     }
 
-    func testAffiliateCodeNormalizationAndDiscountedAnnualPlan() async {
+    func testAffiliateCodeNormalizationAndPartnerAttribution() async {
         XCTAssertEqual(AffiliateCodeNormalizer.normalize(" unc-msa "), "UNCMSA")
 
         let subService = StoreKitSubscriptionService()
@@ -58,9 +58,12 @@ final class ClubAndAffiliateTests: XCTestCase {
         XCTAssertTrue(applied)
         XCTAssertEqual(subService.appliedAffiliate?.code, "UNCMSA")
         XCTAssertEqual(subService.appliedAffiliate?.partnerName, "UNC Chapel Hill MSA")
+        XCTAssertEqual(subService.appliedAffiliate?.iftarSharePercent, 20)
 
+        // Displayed price must match StoreKit 1:1 with zero misleading fake checkout override
         let annualPlan = subService.plans.first { $0.id == AppConstants.Products.annualID }
-        XCTAssertEqual(annualPlan?.discountedDisplayPrice, "$25.49")
+        XCTAssertNil(annualPlan?.discountedDisplayPrice)
+        XCTAssertTrue(annualPlan?.detailNote.contains("UNC Chapel Hill MSA") == true)
 
         let invalid = await subService.applyAffiliateCode("INVALID999")
         XCTAssertFalse(invalid)

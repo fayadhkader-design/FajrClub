@@ -150,11 +150,10 @@ public struct UserPreferences: Codable, Hashable, Sendable {
     public var wakeMission: WakeMissionType
     public var failsafeReRingEnabled: Bool
     public var ramadanModeEnabled: Bool
-    public var salahShieldWaitlistOptIn: Bool
 
     public init(
         hasCompletedOnboarding: Bool = false,
-        displayName: String = "Fahmil",
+        displayName: String = "",
         wakeGoalDescription: String = "Pray Fajr consistently before sunrise",
         calculationMethod: CalculationMethod = .isna,
         asrMadhhab: AsrMadhhab = .shafi,
@@ -167,8 +166,7 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         suhoorOffsetMinutesBeforeFajr: Int = 45,
         wakeMission: WakeMissionType = .morningDhikr,
         failsafeReRingEnabled: Bool = true,
-        ramadanModeEnabled: Bool = true,
-        salahShieldWaitlistOptIn: Bool = false
+        ramadanModeEnabled: Bool = true
     ) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
         self.displayName = displayName
@@ -185,7 +183,6 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         self.wakeMission = wakeMission
         self.failsafeReRingEnabled = failsafeReRingEnabled
         self.ramadanModeEnabled = ramadanModeEnabled
-        self.salahShieldWaitlistOptIn = salahShieldWaitlistOptIn
     }
 }
 

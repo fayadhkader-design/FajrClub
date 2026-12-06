@@ -14,7 +14,7 @@ public struct AffiliatePartner: Codable, Hashable, Sendable, Identifiable {
         code: String,
         partnerName: String,
         partnerType: String,
-        discountPercent: Int = 15,
+        discountPercent: Int = 0,
         iftarSharePercent: Int = 20
     ) {
         self.code = code
@@ -99,6 +99,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
     public private(set) var appliedAffiliate: AffiliatePartner?
     public private(set) var statusMessage: String?
     public private(set) var storeProducts: [String: Product] = [:]
+    public private(set) var isAnnualIntroOfferEligible: Bool = true
 
     private let affiliateStorageKey = "fajrclub.subscription.affiliatePartner"
     private var updatesTask: Task<Void, Never>?
@@ -125,20 +126,35 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
         let weeklyPrice = weeklyProduct?.displayPrice ?? "$3.99"
         let lifetimePrice = lifetimeProduct?.displayPrice ?? "$59.99"
 
-        let hasAffiliateDiscount = appliedAffiliate != nil
+        let affiliateSuffix: String = {
+            guard let partner = appliedAffiliate else { return "" }
+            return " \(partner.iftarSharePercent)% of net proceeds donated to \(partner.partnerName)'s Ramadan Iftar fund."
+        }()
+
+        let annualBadge: String = {
+            if appliedAffiliate != nil {
+                return isAnnualIntroOfferEligible ? "7-DAY TRIAL • 20% TO MSA" : "20% TO MSA IFTAR FUND"
+            }
+            return isAnnualIntroOfferEligible ? "MOST POPULAR • 7-DAY TRIAL" : "MOST POPULAR"
+        }()
+
+        let annualDetail: String = {
+            if isAnnualIntroOfferEligible {
+                return "7-day free trial, then \(annualPrice)/year. Auto-renews unless canceled 24h before period end.\(affiliateSuffix)"
+            }
+            return "Billed \(annualPrice)/year. Auto-renews unless canceled 24h before period end.\(affiliateSuffix)"
+        }()
 
         return [
             PaywallPlanOption(
                 id: AppConstants.Products.annualID,
                 title: "FajrClub Pro Annual",
-                badge: hasAffiliateDiscount ? "15% OFF • 20% TO MSA" : "MOST POPULAR • 7-DAY TRIAL",
+                badge: annualBadge,
                 displayPrice: annualPrice,
-                discountedDisplayPrice: hasAffiliateDiscount ? "$25.49" : nil,
+                discountedDisplayPrice: nil,
                 billingPeriodLabel: "/ year",
-                detailNote: hasAffiliateDiscount
-                    ? "Promo offer \(AppConstants.Products.msaPromoOfferID) • 20% net proceeds donated to \(appliedAffiliate?.partnerName ?? "your MSA")'s Ramadan Iftar fund."
-                    : "7-day free trial, then \(annualPrice)/year (~$2.50/mo). Auto-renews unless canceled 24h before period end.",
-                hasSevenDayTrial: true
+                detailNote: annualDetail,
+                hasSevenDayTrial: isAnnualIntroOfferEligible
             ),
             PaywallPlanOption(
                 id: AppConstants.Products.weeklyID,
@@ -147,7 +163,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
                 displayPrice: weeklyPrice,
                 discountedDisplayPrice: nil,
                 billingPeriodLabel: "/ week",
-                detailNote: "Billed \(weeklyPrice)/week. Ideal for Ramadan Suhoor & Iftar focus; cancel anytime in Apple ID Settings.",
+                detailNote: "Billed \(weeklyPrice)/week. Ideal for Ramadan Suhoor & Iftar focus; cancel anytime in Apple ID Settings.\(affiliateSuffix)",
                 hasSevenDayTrial: false
             ),
             PaywallPlanOption(
@@ -157,7 +173,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
                 displayPrice: lifetimePrice,
                 discountedDisplayPrice: nil,
                 billingPeriodLabel: "once",
-                detailNote: "Single \(lifetimePrice) purchase. No recurring subscription — unlock every Pro mission & Live Activity forever.",
+                detailNote: "Single \(lifetimePrice) purchase. No recurring subscription — unlock every Pro mission & Live Activity forever.\(affiliateSuffix)",
                 hasSevenDayTrial: false
             )
         ]
@@ -174,6 +190,12 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
                 map[product.id] = product
             }
             storeProducts = map
+            if let annual = map[AppConstants.Products.annualID],
+               let subscription = annual.subscription {
+                isAnnualIntroOfferEligible = await subscription.isEligibleForIntroOffer
+            } else {
+                isAnnualIntroOfferEligible = true
+            }
         } catch {
             // Keep catalog fallback prices so UI remains crisp when offline/simulator StoreKit isn't attached
             statusMessage = nil
@@ -270,7 +292,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
         saveAffiliate(partner)
         // RevenueCat drop-in seam: when RevenueCat SDK is added, forward via:
         // Purchases.shared.attribution.setAttributes(["affiliate_code": partner.code])
-        statusMessage = "Applied \(partner.code) — \(partner.discountPercent)% off Annual & \(partner.iftarSharePercent)% donated to \(partner.partnerName)."
+        statusMessage = "Applied \(partner.code) — \(partner.iftarSharePercent)% of net Pro proceeds donated to \(partner.partnerName)'s Ramadan Iftar fund."
         HapticEngine.success()
         return true
     }

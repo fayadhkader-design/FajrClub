@@ -40,6 +40,7 @@ public enum SharedAlarmStateStore {
     private static let activeFailsafeAlarmIDKey = "fajrclub.alarm.activeFailsafeAlarmID"
     private static let failsafeEnabledKey = "fajrclub.alarm.failsafeEnabled"
     private static let failsafeRetryCountKey = "fajrclub.alarm.failsafeRetryCount"
+    private static let failsafeRetryDateISOKey = "fajrclub.alarm.failsafeRetryDateISO"
 
     public static func isoDayString(for date: Date = .now) -> String {
         let formatter = DateFormatter()
@@ -92,9 +93,21 @@ public enum SharedAlarmStateStore {
         }
     }
 
-    public static var failsafeRetryCount: Int {
-        get { AppConstants.sharedDefaults.integer(forKey: failsafeRetryCountKey) }
-        set { AppConstants.sharedDefaults.set(newValue, forKey: failsafeRetryCountKey) }
+    /// Date-scoped retry counter so hitting the 3-retry safety cap on one morning
+    /// never disables the 30-second failsafe on future days.
+    public static func failsafeRetryCount(forDateISO dateISO: String) -> Int {
+        guard AppConstants.sharedDefaults.string(forKey: failsafeRetryDateISOKey) == dateISO else {
+            return 0
+        }
+        return AppConstants.sharedDefaults.integer(forKey: failsafeRetryCountKey)
+    }
+
+    @discardableResult
+    public static func incrementFailsafeRetryCount(forDateISO dateISO: String) -> Int {
+        let next = failsafeRetryCount(forDateISO: dateISO) + 1
+        AppConstants.sharedDefaults.set(dateISO, forKey: failsafeRetryDateISOKey)
+        AppConstants.sharedDefaults.set(next, forKey: failsafeRetryCountKey)
+        return next
     }
 
     public static func isMissionCompleted(forDateISO dateISO: String) -> Bool {
@@ -104,12 +117,14 @@ public enum SharedAlarmStateStore {
     public static func markMissionCompleted(forDateISO dateISO: String = isoDayString()) {
         AppConstants.sharedDefaults.set(dateISO, forKey: missionCompletedDateKey)
         pendingMissionTrigger = false
-        failsafeRetryCount = 0
+        AppConstants.sharedDefaults.set(0, forKey: failsafeRetryCountKey)
+        AppConstants.sharedDefaults.removeObject(forKey: failsafeRetryDateISOKey)
         activeFailsafeAlarmID = nil
     }
 
     public static func resetMissionCompletionForTesting() {
         AppConstants.sharedDefaults.removeObject(forKey: missionCompletedDateKey)
-        failsafeRetryCount = 0
+        AppConstants.sharedDefaults.set(0, forKey: failsafeRetryCountKey)
+        AppConstants.sharedDefaults.removeObject(forKey: failsafeRetryDateISOKey)
     }
 }

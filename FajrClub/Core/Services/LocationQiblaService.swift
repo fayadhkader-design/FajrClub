@@ -3,8 +3,25 @@ import Foundation
 import MapKit
 import Observation
 
+/// Strictly on-device App Group cache of the user's most recent GPS-resolved PrayerLocation
+/// so BGAppRefreshTask preserves GPS users' exact Fajr times without uploading coordinates.
+public enum SharedLastGPSLocationStore {
+    private static let key = "fajrclub.location.lastOnDeviceGPS.v1"
+
+    public static func save(_ location: PrayerLocation) {
+        if let data = try? JSONEncoder().encode(location) {
+            AppConstants.sharedDefaults.set(data, forKey: key)
+        }
+    }
+
+    public static func load() -> PrayerLocation? {
+        guard let data = AppConstants.sharedDefaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(PrayerLocation.self, from: data)
+    }
+}
+
 /// 100% on-device CoreLocation + CLHeading magnetometer service.
-/// Coordinates are held strictly in memory for local prayer & Qibla math and never uploaded.
+/// Coordinates are held strictly on-device for local prayer & Qibla math and never uploaded.
 @MainActor
 @Observable
 public final class LocationQiblaService: NSObject {
@@ -77,6 +94,12 @@ public final class LocationQiblaService: NSObject {
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
         manager.headingFilter = 1
         authorizationStatus = manager.authorizationStatus
+        if let cachedGPS = SharedLastGPSLocationStore.load() {
+            lastGPSLocation = cachedGPS
+            activeLocation = cachedGPS
+            isUsingLiveGPS = true
+            statusNote = "\(cachedGPS.cityName) (GPS on-device)"
+        }
     }
 
     public func requestLocationPermissionAndFix() {
@@ -180,6 +203,7 @@ extension LocationQiblaService: CLLocationManagerDelegate {
                 isFallback: false
             )
             self.lastGPSLocation = resolved
+            SharedLastGPSLocationStore.save(resolved)
             if self.manualLocationOverride == nil {
                 self.activeLocation = resolved
                 self.isUsingLiveGPS = true

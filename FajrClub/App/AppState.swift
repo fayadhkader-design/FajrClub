@@ -46,7 +46,7 @@ public final class AppState {
         let loaded = UserPreferencesStore.load()
         self.preferences = loaded
 
-        let initialLocation = loaded.manualLocation ?? .chapelHill
+        let initialLocation = loaded.manualLocation ?? SharedLastGPSLocationStore.load() ?? .chapelHill
         let computed = engine.nextPrayer(
             after: .now,
             location: initialLocation,

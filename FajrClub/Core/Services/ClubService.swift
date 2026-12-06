@@ -128,16 +128,26 @@ public actor SupabaseRESTClient {
     private let anonKey: String
     private let session: URLSession
     private var accessToken: String?
+    private var refreshToken: String?
     private var userID: String?
 
     private let tokenKey = "fajrclub.supabase.accessToken"
+    private let refreshTokenKey = "fajrclub.supabase.refreshToken"
     private let userIDKey = "fajrclub.supabase.userID"
+
+    private struct AuthResponse: Decodable {
+        struct AuthUser: Decodable { let id: String }
+        let access_token: String
+        let refresh_token: String?
+        let user: AuthUser
+    }
 
     public init(baseURL: URL, anonKey: String, session: URLSession = .shared) {
         self.baseURL = baseURL
         self.anonKey = anonKey
         self.session = session
         self.accessToken = AppConstants.sharedDefaults.string(forKey: tokenKey)
+        self.refreshToken = AppConstants.sharedDefaults.string(forKey: refreshTokenKey)
         self.userID = AppConstants.sharedDefaults.string(forKey: userIDKey)
     }
 
@@ -145,7 +155,10 @@ public actor SupabaseRESTClient {
         if let accessToken, let userID, !accessToken.isEmpty, !userID.isEmpty {
             return (accessToken, userID)
         }
+        return try await signUpAnonymous()
+    }
 
+    private func signUpAnonymous() async throws -> (token: String, userID: String) {
         let url = baseURL.appendingPathComponent("auth/v1/signup")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -158,32 +171,72 @@ public actor SupabaseRESTClient {
             throw ClubServiceError.networkFailure("Anonymous auth failed")
         }
 
-        struct AuthResponse: Decodable {
-            struct AuthUser: Decodable { let id: String }
-            let access_token: String
-            let user: AuthUser
-        }
-
         let decoded = try JSONDecoder().decode(AuthResponse.self, from: data)
-        accessToken = decoded.access_token
-        userID = decoded.user.id
-        AppConstants.sharedDefaults.set(decoded.access_token, forKey: tokenKey)
-        AppConstants.sharedDefaults.set(decoded.user.id, forKey: userIDKey)
+        persistSession(decoded)
         return (decoded.access_token, decoded.user.id)
     }
 
-    public func callRPC(name: String, payload: [String: Any]) async throws -> Data {
-        let auth = try await ensureAnonymousSession()
-        let url = baseURL.appendingPathComponent("rest/v1/rpc/\(name)")
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue(anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(auth.token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+    /// Refreshes an expired 1-hour Supabase JWT using the stored refresh token,
+    /// falling back to clean re-authentication if refresh fails.
+    private func refreshOrReauthenticate() async throws -> (token: String, userID: String) {
+        if let refreshToken, !refreshToken.isEmpty {
+            var components = URLComponents(url: baseURL.appendingPathComponent("auth/v1/token"), resolvingAgainstBaseURL: false)!
+            components.queryItems = [URLQueryItem(name: "grant_type", value: "refresh_token")]
+            var request = URLRequest(url: components.url!)
+            request.httpMethod = "POST"
+            request.setValue(anonKey, forHTTPHeaderField: "apikey")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["refresh_token": refreshToken])
 
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            if let (data, response) = try? await session.data(for: request),
+               let http = response as? HTTPURLResponse,
+               (200..<300).contains(http.statusCode),
+               let decoded = try? JSONDecoder().decode(AuthResponse.self, from: data) {
+                persistSession(decoded)
+                return (decoded.access_token, decoded.user.id)
+            }
+        }
+        clearCachedSession()
+        return try await signUpAnonymous()
+    }
+
+    private func persistSession(_ decoded: AuthResponse) {
+        accessToken = decoded.access_token
+        if let rt = decoded.refresh_token, !rt.isEmpty {
+            refreshToken = rt
+            AppConstants.sharedDefaults.set(rt, forKey: refreshTokenKey)
+        }
+        userID = decoded.user.id
+        AppConstants.sharedDefaults.set(decoded.access_token, forKey: tokenKey)
+        AppConstants.sharedDefaults.set(decoded.user.id, forKey: userIDKey)
+    }
+
+    private func performAuthorizedRequest(_ makeRequest: (String) -> URLRequest) async throws -> (Data, HTTPURLResponse, String) {
+        var auth = try await ensureAnonymousSession()
+        var (data, response) = try await session.data(for: makeRequest(auth.token))
+        if let http = response as? HTTPURLResponse, http.statusCode == 401 {
+            auth = try await refreshOrReauthenticate()
+            (data, response) = try await session.data(for: makeRequest(auth.token))
+        }
+        guard let http = response as? HTTPURLResponse else {
+            throw ClubServiceError.networkFailure("Invalid HTTP response")
+        }
+        return (data, http, auth.userID)
+    }
+
+    public func callRPC(name: String, payload: [String: Any]) async throws -> Data {
+        let bodyData = try JSONSerialization.data(withJSONObject: payload)
+        let url = baseURL.appendingPathComponent("rest/v1/rpc/\(name)")
+        let (data, http, _) = try await performAuthorizedRequest { token in
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue(anonKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = bodyData
+            return request
+        }
+        guard (200..<300).contains(http.statusCode) else {
             let body = String(data: data, encoding: .utf8) ?? "HTTP error"
             throw ClubServiceError.networkFailure(body)
         }
@@ -191,17 +244,18 @@ public actor SupabaseRESTClient {
     }
 
     public func fetchJoinedClubs() async throws -> [FajrClubGroup] {
-        let auth = try await ensureAnonymousSession()
         var components = URLComponents(url: baseURL.appendingPathComponent("rest/v1/clubs"), resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "select", value: "id,code,name,campus_or_masjid,club_members(user_id,display_name,current_streak,longest_streak,last_fajr_date)")
         ]
-        var request = URLRequest(url: components.url!)
-        request.setValue(anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(auth.token)", forHTTPHeaderField: "Authorization")
-
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        let url = components.url!
+        let (data, http, currentUserID) = try await performAuthorizedRequest { token in
+            var request = URLRequest(url: url)
+            request.setValue(anonKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            return request
+        }
+        guard (200..<300).contains(http.statusCode) else {
             throw ClubServiceError.networkFailure("Unable to load clubs")
         }
 
@@ -235,7 +289,7 @@ public actor SupabaseRESTClient {
                         currentStreak: m.current_streak,
                         longestStreak: m.longest_streak,
                         lastFajrDateISO: m.last_fajr_date,
-                        isCurrentUser: m.user_id.caseInsensitiveCompare(auth.userID) == .orderedSame
+                        isCurrentUser: m.user_id.caseInsensitiveCompare(currentUserID) == .orderedSame
                     )
                 }
             )
@@ -282,8 +336,10 @@ public actor SupabaseRESTClient {
 
     public func clearCachedSession() {
         accessToken = nil
+        refreshToken = nil
         userID = nil
         AppConstants.sharedDefaults.removeObject(forKey: tokenKey)
+        AppConstants.sharedDefaults.removeObject(forKey: refreshTokenKey)
         AppConstants.sharedDefaults.removeObject(forKey: userIDKey)
     }
 }

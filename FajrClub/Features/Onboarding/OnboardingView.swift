@@ -99,7 +99,7 @@ public struct OnboardingView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(FajrTheme.textMuted)
 
-                TextField("e.g. Fahmil", text: $displayName)
+                TextField("e.g. Amina", text: $displayName)
                     .textInputAutocapitalization(.words)
                     .padding(14)
                     .background(FajrTheme.surfaceElevated)
@@ -363,7 +363,7 @@ public struct OnboardingView: View {
                         .font(.caption)
                         .foregroundStyle(FajrTheme.emerald)
                 } else {
-                    Text("Unlocks 15% off Pro Annual & donates 20% of net proceeds to your MSA's Ramadan Iftar fund.")
+                    Text("Attributes your Pro subscription so 20% of net proceeds are donated directly to your MSA's Ramadan Iftar fund.")
                         .font(.caption)
                         .foregroundStyle(FajrTheme.textSecondary)
                 }

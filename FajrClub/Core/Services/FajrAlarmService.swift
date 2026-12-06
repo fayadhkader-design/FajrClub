@@ -151,14 +151,16 @@ public final class FajrAlarmService {
     public private(set) var isScheduling: Bool = false
 
     private let trackedIDsKey = "fajrclub.alarm.trackedScheduledIDs"
-    private var updatesTask: Task<Void, Never>?
-    private var authTask: Task<Void, Never>?
+    private var activeTestAlarmID: UUID?
+    private let taskBag = CancellableTaskBag()
     private var testCountdownTask: Task<Void, Never>?
 
-    public init() {
+    public init(observeSystemUpdates: Bool = true) {
         authorizationState = AlarmManager.shared.authorizationState
         refreshExistingAlarms()
-        startObserving()
+        if observeSystemUpdates {
+            startObserving()
+        }
     }
 
     public var isAuthorized: Bool {
@@ -332,6 +334,7 @@ public final class FajrAlarmService {
                     dayISO: todayISO,
                     failsafeEnabled: failsafeEnabled
                 )
+                activeTestAlarmID = testID
                 refreshExistingAlarms()
             } catch {
                 lastErrorMessage = "AlarmKit preview note: \(error.localizedDescription)"
@@ -357,6 +360,11 @@ public final class FajrAlarmService {
     public func cancelFiveSecondTest() {
         testCountdownTask?.cancel()
         testAlarmCountdownRemaining = nil
+        if let testID = activeTestAlarmID {
+            try? AlarmManager.shared.cancel(id: testID)
+            activeTestAlarmID = nil
+            refreshExistingAlarms()
+        }
     }
 
     /// Marks today's wake mission completed and cancels any active 30-second re-ring failsafe.
@@ -364,9 +372,22 @@ public final class FajrAlarmService {
         if let failsafeID = SharedAlarmStateStore.activeFailsafeAlarmID {
             try? AlarmManager.shared.cancel(id: failsafeID)
         }
+        if let testID = activeTestAlarmID {
+            try? AlarmManager.shared.cancel(id: testID)
+            activeTestAlarmID = nil
+        }
         SharedAlarmStateStore.markMissionCompleted()
-        for alarm in scheduledAlarms where alarm.state == .alerting || alarm.state == .countdown {
-            try? AlarmManager.shared.stop(id: alarm.id)
+        for alarm in scheduledAlarms {
+            switch alarm.state {
+            case .alerting:
+                try? AlarmManager.shared.stop(id: alarm.id)
+            case .countdown, .paused:
+                try? AlarmManager.shared.cancel(id: alarm.id)
+            case .scheduled:
+                break
+            @unknown default:
+                break
+            }
         }
         refreshExistingAlarms()
     }
@@ -375,6 +396,10 @@ public final class FajrAlarmService {
     public func emergencyDisarmFailsafe() {
         if let failsafeID = SharedAlarmStateStore.activeFailsafeAlarmID {
             try? AlarmManager.shared.cancel(id: failsafeID)
+        }
+        if let testID = activeTestAlarmID {
+            try? AlarmManager.shared.cancel(id: testID)
+            activeTestAlarmID = nil
         }
         SharedAlarmStateStore.markMissionCompleted()
         refreshExistingAlarms()
@@ -399,19 +424,44 @@ public final class FajrAlarmService {
     }
 
     private func startObserving() {
-        updatesTask = Task { [weak self] in
+        let updates = Task { [weak self] in
             for await alarms in AlarmManager.shared.alarmUpdates {
+                if Task.isCancelled { break }
                 await MainActor.run {
                     self?.scheduledAlarms = alarms
                 }
             }
         }
-        authTask = Task { [weak self] in
+        let auth = Task { [weak self] in
             for await state in AlarmManager.shared.authorizationUpdates {
+                if Task.isCancelled { break }
                 await MainActor.run {
                     self?.authorizationState = state
                 }
             }
+        }
+        taskBag.store(updates)
+        taskBag.store(auth)
+    }
+}
+
+private final class CancellableTaskBag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tasks: [Task<Void, Never>] = []
+
+    func store(_ task: Task<Void, Never>) {
+        lock.lock()
+        tasks.append(task)
+        lock.unlock()
+    }
+
+    deinit {
+        lock.lock()
+        let toCancel = tasks
+        tasks.removeAll()
+        lock.unlock()
+        for task in toCancel {
+            task.cancel()
         }
     }
 }

@@ -507,7 +507,7 @@ def generate() -> None:
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_VERSION": "6.0",
-        "TARGETED_DEVICE_FAMILY": "1,2",
+        "TARGETED_DEVICE_FAMILY": "1",
     }
 
     project_debug_settings = {

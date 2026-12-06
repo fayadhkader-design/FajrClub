@@ -29,13 +29,23 @@ final class AlarmAndSnapshotTests: XCTestCase {
     }
 
     func testSharedAlarmStateStoreMissionLifecycle() {
-        let testISO = "2099-01-01"
+        let day1 = "2099-01-01"
+        let day2 = "2099-01-02"
         SharedAlarmStateStore.resetMissionCompletionForTesting()
-        XCTAssertFalse(SharedAlarmStateStore.isMissionCompleted(forDateISO: testISO))
+        XCTAssertFalse(SharedAlarmStateStore.isMissionCompleted(forDateISO: day1))
 
-        SharedAlarmStateStore.markMissionCompleted(forDateISO: testISO)
-        XCTAssertTrue(SharedAlarmStateStore.isMissionCompleted(forDateISO: testISO))
-        XCTAssertEqual(SharedAlarmStateStore.failsafeRetryCount, 0)
+        // Failsafe retries are date-scoped and reset automatically on the next morning
+        XCTAssertEqual(SharedAlarmStateStore.failsafeRetryCount(forDateISO: day1), 0)
+        XCTAssertEqual(SharedAlarmStateStore.incrementFailsafeRetryCount(forDateISO: day1), 1)
+        XCTAssertEqual(SharedAlarmStateStore.incrementFailsafeRetryCount(forDateISO: day1), 2)
+        XCTAssertEqual(SharedAlarmStateStore.incrementFailsafeRetryCount(forDateISO: day1), 3)
+        XCTAssertEqual(SharedAlarmStateStore.failsafeRetryCount(forDateISO: day1), 3)
+        XCTAssertEqual(SharedAlarmStateStore.failsafeRetryCount(forDateISO: day2), 0)
+        XCTAssertEqual(SharedAlarmStateStore.incrementFailsafeRetryCount(forDateISO: day2), 1)
+
+        SharedAlarmStateStore.markMissionCompleted(forDateISO: day2)
+        XCTAssertTrue(SharedAlarmStateStore.isMissionCompleted(forDateISO: day2))
+        XCTAssertEqual(SharedAlarmStateStore.failsafeRetryCount(forDateISO: day2), 0)
         XCTAssertNil(SharedAlarmStateStore.activeFailsafeAlarmID)
 
         SharedAlarmStateStore.resetMissionCompletionForTesting()

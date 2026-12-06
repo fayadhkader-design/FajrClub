@@ -262,7 +262,7 @@ public struct ClubView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(FajrTheme.textPrimary)
             }
-            Text("University MSA chapters receive a dedicated code giving students 15% off FajrClub Pro Annual while donating 20% of net proceeds directly to their Ramadan Iftar fund.")
+            Text("University MSA chapters receive a dedicated partner code that attributes FajrClub Pro subscriptions and donates 20% of net proceeds directly to their Ramadan Iftar fund.")
                 .font(.caption)
                 .foregroundStyle(FajrTheme.textSecondary)
         }

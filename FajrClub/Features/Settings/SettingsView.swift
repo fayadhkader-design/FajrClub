@@ -22,7 +22,6 @@ public struct SettingsView: View {
                 locationPrivacySection(prefs: $bindableState.preferences)
                 ramadanAndLiveSurfaceSection(prefs: $bindableState.preferences)
                 msaAffiliateSection
-                v11SalahShieldSection(prefs: $bindableState.preferences)
                 accountAndLegalSection
             }
             .scrollContentBackground(.hidden)
@@ -224,35 +223,6 @@ public struct SettingsView: View {
             }
         } header: {
             Text("MSA 20% Iftar Partner Code")
-        }
-    }
-
-    private func v11SalahShieldSection(prefs: Binding<UserPreferences>) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "shield.lefthalf.filled.badge.checkmark")
-                        .foregroundStyle(FajrTheme.horizonGold)
-                    Text("Salah & Pre-Fajr Focus Shield")
-                        .font(.headline)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Spacer()
-                    FajrStatusPill("v1.1 Coming", systemImage: "clock.fill", tint: FajrTheme.horizonGold)
-                }
-                Text("Temporarily shields doomscroll apps from bedtime until Fajr and during 10–20 minute Salah windows using Apple Screen Time (FamilyControls). Shipping as a free v1.1 update before Ramadan 2027 (Feb 8).")
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
-            .padding(.vertical, 4)
-            .listRowBackground(FajrTheme.surfaceElevated)
-
-            Toggle(isOn: prefs.salahShieldWaitlistOptIn) {
-                Label("Notify Me When v1.1 Shield Ships", systemImage: "bell.badge")
-            }
-            .tint(FajrTheme.emerald)
-            .listRowBackground(FajrTheme.surface)
-        } header: {
-            Text("Roadmap Preview")
         }
     }
 

@@ -11,7 +11,38 @@ public struct RootTabView: View {
     public var body: some View {
         @Bindable var bindableState = appState
 
-        TabView(selection: $bindableState.selectedTab) {
+        Group {
+            if !appState.preferences.hasCompletedOnboarding {
+                OnboardingView()
+            } else {
+                mainTabView(selection: $bindableState.selectedTab)
+            }
+        }
+        .tint(FajrTheme.horizonGold)
+        .fullScreenCover(isPresented: $bindableState.showWakeMissionSheet) {
+            WakeMissionSheet(mission: appState.activeMissionType) {
+                Task {
+                    await appState.completeWakeMission(modelContext: modelContext)
+                    syncSnapshot()
+                }
+            } onEmergencyDismiss: {
+                appState.alarmService.emergencyDisarmFailsafe()
+                appState.showWakeMissionSheet = false
+            }
+        }
+        .sheet(isPresented: $bindableState.showPaywall) {
+            PaywallView(headline: appState.paywallContextHeadline)
+        }
+        .onChange(of: logs.count) { _, _ in
+            syncSnapshot()
+        }
+        .onAppear {
+            syncSnapshot()
+        }
+    }
+
+    private func mainTabView(selection: Binding<MainTab>) -> some View {
+        TabView(selection: selection) {
             Tab("Today", systemImage: "sun.horizon.fill", value: MainTab.today) {
                 NavigationStack {
                     TodayView()
@@ -41,37 +72,6 @@ public struct RootTabView: View {
                     SettingsView()
                 }
             }
-        }
-        .tint(FajrTheme.horizonGold)
-        .fullScreenCover(isPresented: Binding(
-            get: { !appState.preferences.hasCompletedOnboarding },
-            set: { newValue in
-                if !newValue {
-                    appState.preferences.hasCompletedOnboarding = true
-                }
-            }
-        )) {
-            OnboardingView()
-        }
-        .fullScreenCover(isPresented: $bindableState.showWakeMissionSheet) {
-            WakeMissionSheet(mission: appState.activeMissionType) {
-                Task {
-                    await appState.completeWakeMission(modelContext: modelContext)
-                    syncSnapshot()
-                }
-            } onEmergencyDismiss: {
-                appState.alarmService.emergencyDisarmFailsafe()
-                appState.showWakeMissionSheet = false
-            }
-        }
-        .sheet(isPresented: $bindableState.showPaywall) {
-            PaywallView(headline: appState.paywallContextHeadline)
-        }
-        .onChange(of: logs.count) { _, _ in
-            syncSnapshot()
-        }
-        .onAppear {
-            syncSnapshot()
         }
     }
 

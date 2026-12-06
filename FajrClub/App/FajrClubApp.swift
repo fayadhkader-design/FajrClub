@@ -63,8 +63,11 @@ public struct FajrClubApp: App {
         let work = Task { @MainActor in
             let prefs = UserPreferencesStore.load()
             let engine = PrayerEngine()
-            let location = prefs.manualLocation ?? .chapelHill
-            let alarmService = FajrAlarmService()
+            let location = prefs.manualLocation
+                ?? SharedLastGPSLocationStore.load()
+                ?? SharedScheduleSnapshotStore.load()?.schedule.location
+                ?? .chapelHill
+            let alarmService = FajrAlarmService(observeSystemUpdates: false)
             await alarmService.syncRollingSchedule(
                 engine: engine,
                 location: location,

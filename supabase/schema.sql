@@ -1,11 +1,13 @@
 -- ============================================================================
--- FajrClub — Supabase Postgres Schema, RLS Policies & RPC Functions (v1)
+-- FajrClub — Supabase Postgres Schema, Hardened RLS Policies & RPCs (v1)
 -- ============================================================================
--- Architecture:
+-- Security Architecture:
 --   * Zero GPS coordinates or prayer locations ever stored on server.
 --   * Frictionless 6-character uppercase MSA & friend club join codes.
 --   * Anonymous Auth (plus optional Sign in with Apple) — auth.uid() required.
---   * Row-Level Security (RLS) enforced on every table; no open chat feeds.
+--   * Strict RLS: direct client INSERT/UPDATE/DELETE writes are blocked on
+--     clubs, club_members, and fajr_checkins so streaks and 6-char join codes
+--     can ONLY be mutated via validated SECURITY DEFINER RPCs.
 --   * Typed MSA/Creator affiliate_codes table for 20% net Ramadan Iftar share.
 -- ============================================================================
 
@@ -48,7 +50,7 @@ create table if not exists public.affiliate_codes (
     code text primary key check (code ~ '^[A-Z0-9]{3,16}$'),
     partner_name text not null check (char_length(trim(partner_name)) between 2 and 80),
     partner_type text not null check (partner_type in ('msa', 'creator', 'masjid')),
-    discount_percent integer not null default 15 check (discount_percent between 0 and 50),
+    discount_percent integer not null default 0 check (discount_percent between 0 and 50),
     iftar_share_percent integer not null default 20 check (iftar_share_percent between 0 and 50),
     is_active boolean not null default true,
     created_at timestamptz not null default now()
@@ -58,7 +60,7 @@ create index if not exists idx_club_members_user_id on public.club_members(user_
 create index if not exists idx_fajr_checkins_club_date on public.fajr_checkins(club_id, local_date);
 
 -- ----------------------------------------------------------------------------
--- 2. Row-Level Security (RLS)
+-- 2. Row-Level Security (Strict Read-Only Direct Policies; Writes via RPC Only)
 -- ----------------------------------------------------------------------------
 
 alter table public.clubs enable row level security;
@@ -66,7 +68,7 @@ alter table public.club_members enable row level security;
 alter table public.fajr_checkins enable row level security;
 alter table public.affiliate_codes enable row level security;
 
--- Helper predicate: is caller a member of the given club?
+-- Helper predicate: is caller a verified member of the given club?
 create or replace function public.is_club_member(target_club_id uuid)
 returns boolean
 language sql
@@ -82,71 +84,35 @@ as $$
     );
 $$;
 
--- clubs: members can read their clubs; authenticated users can create clubs
+-- clubs: only members can read their clubs; all writes via RPCs
 drop policy if exists "clubs_select_member" on public.clubs;
+drop policy if exists "clubs_insert_authenticated" on public.clubs;
+drop policy if exists "clubs_delete_creator" on public.clubs;
 create policy "clubs_select_member"
 on public.clubs for select
 to authenticated
-using (public.is_club_member(id) or creator_user_id = auth.uid());
+using (public.is_club_member(id));
 
-drop policy if exists "clubs_insert_authenticated" on public.clubs;
-create policy "clubs_insert_authenticated"
-on public.clubs for insert
-to authenticated
-with check (creator_user_id = auth.uid());
-
-drop policy if exists "clubs_delete_creator" on public.clubs;
-create policy "clubs_delete_creator"
-on public.clubs for delete
-to authenticated
-using (creator_user_id = auth.uid());
-
--- club_members: members can read roster of clubs they belong to; users manage own membership
+-- club_members: only members of the same club can read roster; zero direct client writes
 drop policy if exists "club_members_select_same_club" on public.club_members;
+drop policy if exists "club_members_insert_self" on public.club_members;
+drop policy if exists "club_members_update_self" on public.club_members;
+drop policy if exists "club_members_delete_self" on public.club_members;
 create policy "club_members_select_same_club"
 on public.club_members for select
 to authenticated
 using (public.is_club_member(club_id));
 
-drop policy if exists "club_members_insert_self" on public.club_members;
-create policy "club_members_insert_self"
-on public.club_members for insert
-to authenticated
-with check (user_id = auth.uid());
-
-drop policy if exists "club_members_update_self" on public.club_members;
-create policy "club_members_update_self"
-on public.club_members for update
-to authenticated
-using (user_id = auth.uid())
-with check (user_id = auth.uid());
-
-drop policy if exists "club_members_delete_self" on public.club_members;
-create policy "club_members_delete_self"
-on public.club_members for delete
-to authenticated
-using (user_id = auth.uid());
-
--- fajr_checkins: members can read check-ins in their club; users insert/delete own check-ins
+-- fajr_checkins: only members of the same club can read check-ins; zero direct client writes
 drop policy if exists "fajr_checkins_select_same_club" on public.fajr_checkins;
+drop policy if exists "fajr_checkins_insert_self" on public.fajr_checkins;
+drop policy if exists "fajr_checkins_delete_self" on public.fajr_checkins;
 create policy "fajr_checkins_select_same_club"
 on public.fajr_checkins for select
 to authenticated
 using (public.is_club_member(club_id));
 
-drop policy if exists "fajr_checkins_insert_self" on public.fajr_checkins;
-create policy "fajr_checkins_insert_self"
-on public.fajr_checkins for insert
-to authenticated
-with check (user_id = auth.uid() and public.is_club_member(club_id));
-
-drop policy if exists "fajr_checkins_delete_self" on public.fajr_checkins;
-create policy "fajr_checkins_delete_self"
-on public.fajr_checkins for delete
-to authenticated
-using (user_id = auth.uid());
-
--- affiliate_codes: read-only public lookup of active codes (no writes from client)
+-- affiliate_codes: read-only public lookup of active codes (zero client writes)
 drop policy if exists "affiliate_codes_select_active" on public.affiliate_codes;
 create policy "affiliate_codes_select_active"
 on public.affiliate_codes for select
@@ -160,6 +126,7 @@ using (is_active = true);
 create or replace function public.generate_club_code()
 returns text
 language plpgsql
+set search_path = public
 as $$
 declare
     alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -283,6 +250,11 @@ begin
         raise exception 'Authentication required';
     end if;
 
+    -- Prevent backdating or future-dating streak spoofing (allows +/- 1 day for global timezones)
+    if abs(p_local_date - current_date) > 1 then
+        raise exception 'Check-in date must be within 1 day of current UTC date';
+    end if;
+
     select * into v_member
     from public.club_members
     where club_id = p_club_id and user_id = v_uid
@@ -296,7 +268,8 @@ begin
     values (v_uid, p_club_id, p_local_date)
     on conflict (user_id, club_id, local_date) do nothing;
 
-    if v_member.last_fajr_date = p_local_date then
+    if v_member.last_fajr_date is not null and p_local_date <= v_member.last_fajr_date then
+        -- Already checked in on or after this date; preserve streak cleanly
         v_new_streak := v_member.current_streak;
     elsif v_member.last_fajr_date = (p_local_date - 1) then
         v_new_streak := v_member.current_streak + 1;
@@ -342,16 +315,34 @@ begin
 end;
 $$;
 
+-- Explicit least-privilege execution grants
+revoke all on function public.is_club_member(uuid) from public;
+grant execute on function public.is_club_member(uuid) to authenticated;
+
+revoke all on function public.generate_club_code() from public;
+
+revoke all on function public.create_club(text, text, text, text) from public;
+grant execute on function public.create_club(text, text, text, text) to authenticated;
+
+revoke all on function public.join_club_by_code(text, text) from public;
+grant execute on function public.join_club_by_code(text, text) to authenticated;
+
+revoke all on function public.record_fajr_checkin(uuid, date) from public;
+grant execute on function public.record_fajr_checkin(uuid, date) to authenticated;
+
+revoke all on function public.delete_my_club_data() from public;
+grant execute on function public.delete_my_club_data() to authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 4. Seed Starter Partner & Pilot Affiliate Codes
 -- ----------------------------------------------------------------------------
 
 insert into public.affiliate_codes (code, partner_name, partner_type, discount_percent, iftar_share_percent, is_active)
 values
-    ('UNCMSA', 'UNC Chapel Hill MSA', 'msa', 15, 20, true),
-    ('NCSU27', 'NC State MSA', 'msa', 15, 20, true),
-    ('DUKE27', 'Duke University MSA', 'msa', 15, 20, true),
-    ('UNCC27', 'UNC Charlotte MSA', 'msa', 15, 20, true),
-    ('MCC27',  'Muslim Community Center Charlotte', 'masjid', 15, 20, true),
-    ('DEMO27', 'FajrClub Pilot Partner', 'msa', 15, 20, true)
+    ('UNCMSA', 'UNC Chapel Hill MSA', 'msa', 0, 20, true),
+    ('NCSU27', 'NC State MSA', 'msa', 0, 20, true),
+    ('DUKE27', 'Duke University MSA', 'msa', 0, 20, true),
+    ('UNCC27', 'UNC Charlotte MSA', 'msa', 0, 20, true),
+    ('MCC27',  'Muslim Community Center Charlotte', 'masjid', 0, 20, true),
+    ('DEMO27', 'FajrClub Pilot Partner', 'msa', 0, 20, true)
 on conflict (code) do nothing;

@@ -1,7 +1,9 @@
 import SwiftUI
+import UIKit
 
 public struct FajrAlarmView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.openURL) private var openURL
 
     private let fajrOffsets = [-30, -15, -10, 0, 10, 15]
     private let suhoorOffsets = [30, 45, 60, 75]
@@ -68,7 +70,22 @@ public struct FajrAlarmView: View {
                 .font(.caption)
                 .foregroundStyle(FajrTheme.textSecondary)
 
-            if !appState.alarmService.isAuthorized {
+            if appState.alarmService.authorizationState == .denied {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Alarm permission is turned off in iOS Settings. Enable Alarms for FajrClub to pierce Silent Mode.")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.coralWarning)
+
+                    Button {
+                        if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(settingsURL)
+                        }
+                    } label: {
+                        Label("Open iOS Settings", systemImage: "gearshape.fill")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+                }
+            } else if !appState.alarmService.isAuthorized {
                 Button {
                     Task {
                         let ok = await appState.alarmService.requestAuthorization()
@@ -292,17 +309,21 @@ public struct FajrAlarmView: View {
 
             Button {
                 HapticEngine.medium()
-                Task {
-                    await appState.alarmService.scheduleFiveSecondTestAlarm(
-                        mission: appState.preferences.wakeMission,
-                        failsafeEnabled: appState.preferences.failsafeReRingEnabled
-                    ) {
-                        appState.openWakeMission(mission: appState.preferences.wakeMission)
+                if appState.alarmService.testAlarmCountdownRemaining != nil {
+                    appState.alarmService.cancelFiveSecondTest()
+                } else {
+                    Task {
+                        await appState.alarmService.scheduleFiveSecondTestAlarm(
+                            mission: appState.preferences.wakeMission,
+                            failsafeEnabled: appState.preferences.failsafeReRingEnabled
+                        ) {
+                            appState.openWakeMission(mission: appState.preferences.wakeMission)
+                        }
                     }
                 }
             } label: {
                 if let remaining = appState.alarmService.testAlarmCountdownRemaining {
-                    Label("Alarm firing in \(remaining)s...", systemImage: "timer")
+                    Label("Firing in \(remaining)s — Tap to Cancel", systemImage: "xmark.circle.fill")
                 } else {
                     Label("Test Alarm in 5 Seconds", systemImage: "play.circle.fill")
                 }

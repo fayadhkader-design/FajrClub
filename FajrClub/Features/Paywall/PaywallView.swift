@@ -79,7 +79,7 @@ public struct PaywallView: View {
             comparisonRow(feature: "Pro Wake Missions (Dhikr, Wudu, Quick Math)", free: false, pro: true)
             comparisonRow(feature: "Suhoor Alarms & 30s Anti-Snooze Failsafe", free: false, pro: true)
             comparisonRow(feature: "Dynamic Island & Ramadan Suhoor/Iftar Live Activity", free: false, pro: true)
-            comparisonRow(feature: "Create Unlimited MSA Clubs + v1.1 Salah Shield", free: false, pro: true)
+            comparisonRow(feature: "Create Unlimited MSA & Friend Streak Clubs", free: false, pro: true)
         }
         .padding(16)
         .fajrCard()
@@ -172,7 +172,7 @@ public struct PaywallView: View {
 
     private var affiliateCodeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("MSA / CREATOR PARTNER CODE (15% OFF + 20% IFTAR SHARE)")
+            Text("MSA / CREATOR PARTNER CODE (20% IFTAR FUND SHARE)")
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(FajrTheme.textMuted)
 
@@ -234,9 +234,9 @@ public struct PaywallView: View {
                 if appState.subscriptionService.isLoading {
                     ProgressView().tint(FajrTheme.obsidian)
                 } else if selectedPlan?.hasSevenDayTrial == true {
-                    Text("Start 7-Day Free Trial")
+                    Text("Start 7-Day Free Trial — Then \(selectedPlan?.displayPrice ?? "") \(selectedPlan?.billingPeriodLabel ?? "")")
                 } else {
-                    Text("Continue with \(selectedPlan?.title ?? "FajrClub Pro")")
+                    Text("Continue — \(selectedPlan?.displayPrice ?? "") \(selectedPlan?.billingPeriodLabel ?? "")")
                 }
             }
             .buttonStyle(FajrPrimaryButtonStyle())

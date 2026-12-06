@@ -367,7 +367,8 @@ public struct TodayView: View {
             }
         }
 
-        let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
+        var map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
+        map[todayISO] = log
         let updatedStreak = StreakCalculator.currentFajrStreak(logsByISO: map)
         appState.persistWidgetSnapshot(
             completedPrayersToday: log.completedPrayers,
