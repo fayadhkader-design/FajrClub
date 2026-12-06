@@ -1,0 +1,97 @@
+name: FajrClub
+options:
+  bundleIdPrefix: com.fajrclub
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.6"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  FajrClub:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: Shared
+      - path: FajrClub
+        excludes:
+          - Resources/Info.plist
+          - Resources/FajrClub.entitlements
+          - Resources/FajrClub.storekit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID)"
+        INFOPLIST_FILE: FajrClub/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FajrClub/Resources/FajrClub.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - target: FajrClubWidgets
+        embed: true
+
+  FajrClubWidgets:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: Shared
+      - path: FajrClubWidgets
+        excludes:
+          - Info.plist
+          - FajrClubWidgets.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).widgets"
+        INFOPLIST_FILE: FajrClubWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FajrClubWidgets/FajrClubWidgets.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  FajrClubTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: FajrClubTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).tests"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/FajrClub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FajrClub"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: FajrClub
+
+schemes:
+  FajrClub:
+    build:
+      targets:
+        FajrClub: all
+        FajrClubWidgets: all
+        FajrClubTests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: FajrClub/Resources/FajrClub.storekit
+    test:
+      config: Debug
+      targets:
+        - FajrClubTests

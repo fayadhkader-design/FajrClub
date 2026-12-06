@@ -1,0 +1,762 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3E01920B5486736085878C04 /* AppConstants.swift */ = {isa = PBXBuildFile; fileRef = C84C7FE805193B5ADA91FB2F /* AppConstants.swift */; };
+		5CD6FFE3D80FD3F589F223FD /* FajrActivityAttributes.swift */ = {isa = PBXBuildFile; fileRef = E05635B2E91FAAE6E3A10C1F /* FajrActivityAttributes.swift */; };
+		A670638F5B0A89CF325394F8 /* FajrAlarmMetadata.swift */ = {isa = PBXBuildFile; fileRef = DFE2A8B76674CB4ABFBF55BD /* FajrAlarmMetadata.swift */; };
+		95091AE788B76E05E87384B2 /* FajrAppIntents.swift */ = {isa = PBXBuildFile; fileRef = 477595D93D74179D4EAE76D8 /* FajrAppIntents.swift */; };
+		4764A1B22EE8E889C5F43156 /* PrayerEngine.swift */ = {isa = PBXBuildFile; fileRef = 73C296053622350B6DF0EC29 /* PrayerEngine.swift */; };
+		D6490049A320A528251AA47F /* PrayerModels.swift */ = {isa = PBXBuildFile; fileRef = 8097956A2A87CC26CA9330BA /* PrayerModels.swift */; };
+		6B4021B44F838A7B5C545053 /* SharedScheduleSnapshot.swift */ = {isa = PBXBuildFile; fileRef = 4DB1B3E204E875F9F820A65A /* SharedScheduleSnapshot.swift */; };
+		B825E5DAF8690A88212D106B /* AppState.swift */ = {isa = PBXBuildFile; fileRef = 0DF0204BC32067F95A773C35 /* AppState.swift */; };
+		9AEEFF84CF6159112F33FD3E /* FajrClubApp.swift */ = {isa = PBXBuildFile; fileRef = 623113F1B29579C180F482A1 /* FajrClubApp.swift */; };
+		0BFC6B2AC6548B9BEA09C9D8 /* RootTabView.swift */ = {isa = PBXBuildFile; fileRef = CF00977B928782F5353061D6 /* RootTabView.swift */; };
+		225299CBE5FFF381C80673C0 /* FajrTheme.swift */ = {isa = PBXBuildFile; fileRef = 1AAE951E64AF2E644625B669 /* FajrTheme.swift */; };
+		784F33C3AB16AEA355AE0B74 /* SwiftDataModels.swift */ = {isa = PBXBuildFile; fileRef = 58C34547E34A14497673B36B /* SwiftDataModels.swift */; };
+		2E0A945618A8FF99489A1AC7 /* ClubService.swift */ = {isa = PBXBuildFile; fileRef = A94B2E40E8B1A4DBE5E02CDE /* ClubService.swift */; };
+		DCA89BA21C3C36D6EA23BD95 /* FajrAlarmService.swift */ = {isa = PBXBuildFile; fileRef = 1CA0F5DEA982906314D47049 /* FajrAlarmService.swift */; };
+		7E54546761451437FD118D0B /* LiveActivityService.swift */ = {isa = PBXBuildFile; fileRef = 47A0AE3F9467ECACCFB335B3 /* LiveActivityService.swift */; };
+		B2A7EA03287F91712F9D9B82 /* LocationQiblaService.swift */ = {isa = PBXBuildFile; fileRef = BEE5DA5376F62448FC99D0EA /* LocationQiblaService.swift */; };
+		D457DEE1FE9CEF5A1AC5B993 /* SubscriptionService.swift */ = {isa = PBXBuildFile; fileRef = C03BF952AA180564E68F688F /* SubscriptionService.swift */; };
+		F575E9E468C12B3AF874A588 /* FajrAlarmView.swift */ = {isa = PBXBuildFile; fileRef = 8ED08A34DA842CC33C8C0D9B /* FajrAlarmView.swift */; };
+		F879E680D605ACA3403BE485 /* WakeMissionSheet.swift */ = {isa = PBXBuildFile; fileRef = DD096B3A0B7B5013CF7B926C /* WakeMissionSheet.swift */; };
+		4CAE3292F4D02F2C4DDF9528 /* ClubView.swift */ = {isa = PBXBuildFile; fileRef = 9A1A59F8FAC2B83813A4ED65 /* ClubView.swift */; };
+		8BA94F28CE914EB7ED45F69C /* OnboardingView.swift */ = {isa = PBXBuildFile; fileRef = 3C9D5C453395C04FB6727CF7 /* OnboardingView.swift */; };
+		1AA212D27CE5F6E7ADFF5AC2 /* PaywallView.swift */ = {isa = PBXBuildFile; fileRef = F29F6123C3AC24441C2A388C /* PaywallView.swift */; };
+		4DFEEE81D679FEC8C78017C9 /* QiblaView.swift */ = {isa = PBXBuildFile; fileRef = 19282B763DD83DD5B2B2D77A /* QiblaView.swift */; };
+		96DE1464025D8AA959F7D258 /* SettingsView.swift */ = {isa = PBXBuildFile; fileRef = 1F8CCB194F358C741D3EACED /* SettingsView.swift */; };
+		86A98EF0854F748EC07C8D35 /* TodayView.swift */ = {isa = PBXBuildFile; fileRef = 5CDCC12C8E249985E21B7C79 /* TodayView.swift */; };
+		B0BFFD4D7FF0F09F8EDC428C /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = 20E5FFFD95BD2F8101856A40 /* Assets.xcassets */; };
+		8B83ACD4C17B23935AF4798F /* PrivacyInfo.xcprivacy */ = {isa = PBXBuildFile; fileRef = C767D933B8BC5BB3DF2192F0 /* PrivacyInfo.xcprivacy */; };
+		2A91CE88562831E429C09558 /* FajrClubWidgets.appex */ = {isa = PBXBuildFile; fileRef = F975ECAEB7FFB287B399AB19 /* FajrClubWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1175B5186A4C24ADE484E41E /* AppConstants.swift */ = {isa = PBXBuildFile; fileRef = C84C7FE805193B5ADA91FB2F /* AppConstants.swift */; };
+		7CC9C34885D3103CDEBB2A86 /* FajrActivityAttributes.swift */ = {isa = PBXBuildFile; fileRef = E05635B2E91FAAE6E3A10C1F /* FajrActivityAttributes.swift */; };
+		BF9D1E88372F6EF29530E076 /* FajrAlarmMetadata.swift */ = {isa = PBXBuildFile; fileRef = DFE2A8B76674CB4ABFBF55BD /* FajrAlarmMetadata.swift */; };
+		926CB1FA9C9CF806C27CC36D /* FajrAppIntents.swift */ = {isa = PBXBuildFile; fileRef = 477595D93D74179D4EAE76D8 /* FajrAppIntents.swift */; };
+		7DD1A16B742CA1F783528619 /* PrayerEngine.swift */ = {isa = PBXBuildFile; fileRef = 73C296053622350B6DF0EC29 /* PrayerEngine.swift */; };
+		3572A2BFB984A00DD3C68F91 /* PrayerModels.swift */ = {isa = PBXBuildFile; fileRef = 8097956A2A87CC26CA9330BA /* PrayerModels.swift */; };
+		EA1ECEB7A748F9BC4BDAE1BB /* SharedScheduleSnapshot.swift */ = {isa = PBXBuildFile; fileRef = 4DB1B3E204E875F9F820A65A /* SharedScheduleSnapshot.swift */; };
+		306C873E62B21DCE53D34A29 /* FajrAlarmLiveActivityWidget.swift */ = {isa = PBXBuildFile; fileRef = 25EC42CB8075CB80DCBC1874 /* FajrAlarmLiveActivityWidget.swift */; };
+		79C43B6274AEB263A1915083 /* FajrClubWidgetsBundle.swift */ = {isa = PBXBuildFile; fileRef = 0C11212C034DB601C168F2FF /* FajrClubWidgetsBundle.swift */; };
+		B9D773B44715C575DD1F60A1 /* FajrLiveActivityWidget.swift */ = {isa = PBXBuildFile; fileRef = 5E19E5FC5EE2073FA92F053E /* FajrLiveActivityWidget.swift */; };
+		255E643365C445E4D4D11449 /* NextPrayerWidget.swift */ = {isa = PBXBuildFile; fileRef = 843DA28B4C705B8C6A536328 /* NextPrayerWidget.swift */; };
+		53DA37A4C1311CC0CDE31D20 /* PrivacyInfo.xcprivacy */ = {isa = PBXBuildFile; fileRef = CD0A4680AB1A647BF739C3F0 /* PrivacyInfo.xcprivacy */; };
+		F1E003A493263FDB536254D7 /* AlarmAndSnapshotTests.swift */ = {isa = PBXBuildFile; fileRef = 31362E873958FFE7E5E07DE2 /* AlarmAndSnapshotTests.swift */; };
+		A1B7CC72C7D7E7FBC9B349D5 /* ClubAndAffiliateTests.swift */ = {isa = PBXBuildFile; fileRef = 23E7602E37C321E3CB30B043 /* ClubAndAffiliateTests.swift */; };
+		FBAB2D80FF35BDC5A7B3D5FB /* PrayerEngineTests.swift */ = {isa = PBXBuildFile; fileRef = 1745F0ADA6FCC28B695FCF2C /* PrayerEngineTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CFBDCE3581969E0BC7BF1359 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 612413269399547714D94723 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E98F40DD3C101F9B416FBAAD;
+			remoteInfo = FajrClubWidgets;
+		};
+		8A8CD802E1516F6124E12832 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 612413269399547714D94723 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 102F81FE03D51D029B72F747;
+			remoteInfo = FajrClub;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C533C74787677E51BAEA9C36 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2A91CE88562831E429C09558 /* FajrClubWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		2FBAED0778F4427EB6D19A4E /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = "Base.xcconfig"; path = "Config/Base.xcconfig"; sourceTree = SOURCE_ROOT; };
+		21AEFD940B78C5B36E73E3FE /* Secrets.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Secrets.xcconfig.example"; path = "Config/Secrets.xcconfig.example"; sourceTree = SOURCE_ROOT; };
+		0DF0204BC32067F95A773C35 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "FajrClub/App/AppState.swift"; sourceTree = SOURCE_ROOT; };
+		623113F1B29579C180F482A1 /* FajrClubApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrClubApp.swift"; path = "FajrClub/App/FajrClubApp.swift"; sourceTree = SOURCE_ROOT; };
+		CF00977B928782F5353061D6 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootTabView.swift"; path = "FajrClub/App/RootTabView.swift"; sourceTree = SOURCE_ROOT; };
+		1AAE951E64AF2E644625B669 /* FajrTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrTheme.swift"; path = "FajrClub/Core/DesignSystem/FajrTheme.swift"; sourceTree = SOURCE_ROOT; };
+		58C34547E34A14497673B36B /* SwiftDataModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SwiftDataModels.swift"; path = "FajrClub/Core/Persistence/SwiftDataModels.swift"; sourceTree = SOURCE_ROOT; };
+		A94B2E40E8B1A4DBE5E02CDE /* ClubService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ClubService.swift"; path = "FajrClub/Core/Services/ClubService.swift"; sourceTree = SOURCE_ROOT; };
+		1CA0F5DEA982906314D47049 /* FajrAlarmService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrAlarmService.swift"; path = "FajrClub/Core/Services/FajrAlarmService.swift"; sourceTree = SOURCE_ROOT; };
+		47A0AE3F9467ECACCFB335B3 /* LiveActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiveActivityService.swift"; path = "FajrClub/Core/Services/LiveActivityService.swift"; sourceTree = SOURCE_ROOT; };
+		BEE5DA5376F62448FC99D0EA /* LocationQiblaService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocationQiblaService.swift"; path = "FajrClub/Core/Services/LocationQiblaService.swift"; sourceTree = SOURCE_ROOT; };
+		C03BF952AA180564E68F688F /* SubscriptionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SubscriptionService.swift"; path = "FajrClub/Core/Services/SubscriptionService.swift"; sourceTree = SOURCE_ROOT; };
+		8ED08A34DA842CC33C8C0D9B /* FajrAlarmView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrAlarmView.swift"; path = "FajrClub/Features/Alarm/FajrAlarmView.swift"; sourceTree = SOURCE_ROOT; };
+		DD096B3A0B7B5013CF7B926C /* WakeMissionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WakeMissionSheet.swift"; path = "FajrClub/Features/Alarm/WakeMissionSheet.swift"; sourceTree = SOURCE_ROOT; };
+		9A1A59F8FAC2B83813A4ED65 /* ClubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ClubView.swift"; path = "FajrClub/Features/Clubs/ClubView.swift"; sourceTree = SOURCE_ROOT; };
+		3C9D5C453395C04FB6727CF7 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OnboardingView.swift"; path = "FajrClub/Features/Onboarding/OnboardingView.swift"; sourceTree = SOURCE_ROOT; };
+		F29F6123C3AC24441C2A388C /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PaywallView.swift"; path = "FajrClub/Features/Paywall/PaywallView.swift"; sourceTree = SOURCE_ROOT; };
+		19282B763DD83DD5B2B2D77A /* QiblaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QiblaView.swift"; path = "FajrClub/Features/Qibla/QiblaView.swift"; sourceTree = SOURCE_ROOT; };
+		1F8CCB194F358C741D3EACED /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "FajrClub/Features/Settings/SettingsView.swift"; sourceTree = SOURCE_ROOT; };
+		5CDCC12C8E249985E21B7C79 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TodayView.swift"; path = "FajrClub/Features/Today/TodayView.swift"; sourceTree = SOURCE_ROOT; };
+		20E5FFFD95BD2F8101856A40 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "FajrClub/Resources/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		FF5AB249CAB490D533CF3C3C /* FajrClub.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "FajrClub.entitlements"; path = "FajrClub/Resources/FajrClub.entitlements"; sourceTree = SOURCE_ROOT; };
+		5BFA5A95FA18D6F67D9EC365 /* FajrClub.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; name = "FajrClub.storekit"; path = "FajrClub/Resources/FajrClub.storekit"; sourceTree = SOURCE_ROOT; };
+		D3D07E0D4992EA7D9FF9AE0B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "FajrClub/Resources/Info.plist"; sourceTree = SOURCE_ROOT; };
+		C767D933B8BC5BB3DF2192F0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = "PrivacyInfo.xcprivacy"; path = "FajrClub/Resources/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
+		31362E873958FFE7E5E07DE2 /* AlarmAndSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AlarmAndSnapshotTests.swift"; path = "FajrClubTests/AlarmAndSnapshotTests.swift"; sourceTree = SOURCE_ROOT; };
+		23E7602E37C321E3CB30B043 /* ClubAndAffiliateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ClubAndAffiliateTests.swift"; path = "FajrClubTests/ClubAndAffiliateTests.swift"; sourceTree = SOURCE_ROOT; };
+		1745F0ADA6FCC28B695FCF2C /* PrayerEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PrayerEngineTests.swift"; path = "FajrClubTests/PrayerEngineTests.swift"; sourceTree = SOURCE_ROOT; };
+		25EC42CB8075CB80DCBC1874 /* FajrAlarmLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrAlarmLiveActivityWidget.swift"; path = "FajrClubWidgets/FajrAlarmLiveActivityWidget.swift"; sourceTree = SOURCE_ROOT; };
+		F6166E4174C98314DC44F885 /* FajrClubWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "FajrClubWidgets.entitlements"; path = "FajrClubWidgets/FajrClubWidgets.entitlements"; sourceTree = SOURCE_ROOT; };
+		0C11212C034DB601C168F2FF /* FajrClubWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrClubWidgetsBundle.swift"; path = "FajrClubWidgets/FajrClubWidgetsBundle.swift"; sourceTree = SOURCE_ROOT; };
+		5E19E5FC5EE2073FA92F053E /* FajrLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrLiveActivityWidget.swift"; path = "FajrClubWidgets/FajrLiveActivityWidget.swift"; sourceTree = SOURCE_ROOT; };
+		0566BD7931A3099D0FDEAA0E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "FajrClubWidgets/Info.plist"; sourceTree = SOURCE_ROOT; };
+		843DA28B4C705B8C6A536328 /* NextPrayerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NextPrayerWidget.swift"; path = "FajrClubWidgets/NextPrayerWidget.swift"; sourceTree = SOURCE_ROOT; };
+		CD0A4680AB1A647BF739C3F0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = "PrivacyInfo.xcprivacy"; path = "FajrClubWidgets/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
+		C84C7FE805193B5ADA91FB2F /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppConstants.swift"; path = "Shared/AppConstants.swift"; sourceTree = SOURCE_ROOT; };
+		E05635B2E91FAAE6E3A10C1F /* FajrActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrActivityAttributes.swift"; path = "Shared/FajrActivityAttributes.swift"; sourceTree = SOURCE_ROOT; };
+		DFE2A8B76674CB4ABFBF55BD /* FajrAlarmMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrAlarmMetadata.swift"; path = "Shared/FajrAlarmMetadata.swift"; sourceTree = SOURCE_ROOT; };
+		477595D93D74179D4EAE76D8 /* FajrAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FajrAppIntents.swift"; path = "Shared/FajrAppIntents.swift"; sourceTree = SOURCE_ROOT; };
+		73C296053622350B6DF0EC29 /* PrayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PrayerEngine.swift"; path = "Shared/PrayerEngine.swift"; sourceTree = SOURCE_ROOT; };
+		8097956A2A87CC26CA9330BA /* PrayerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PrayerModels.swift"; path = "Shared/PrayerModels.swift"; sourceTree = SOURCE_ROOT; };
+		4DB1B3E204E875F9F820A65A /* SharedScheduleSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SharedScheduleSnapshot.swift"; path = "Shared/SharedScheduleSnapshot.swift"; sourceTree = SOURCE_ROOT; };
+		B4D5C4CF755002092CD2AC5D /* project.yml */ = {isa = PBXFileReference; lastKnownFileType = text; name = "project.yml"; path = "project.yml"; sourceTree = SOURCE_ROOT; };
+		F538CE77CFC6960F3183F9FB /* schema.sql */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.sql; name = "schema.sql"; path = "supabase/schema.sql"; sourceTree = SOURCE_ROOT; };
+		26AB64A9B83AE333C37E7FF4 /* FajrClub.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FajrClub.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F975ECAEB7FFB287B399AB19 /* FajrClubWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FajrClubWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		28EFBA2400E32C3EBAA8428C /* FajrClubTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FajrClubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D7B57E1ADDDB4BF4EC3D19EF /* Frameworks (FajrClub) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C3ECFF5A61F7A2CEF81CCAA9 /* Frameworks (FajrClubWidgets) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5106FF1AE36440407B3584D7 /* Frameworks (FajrClubTests) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		9C3925A1C58D23473F08CCC0 /* ROOT */ = {
+			isa = PBXGroup;
+			children = (
+				5619E268CFFE28118C19FC6A /* Config */,
+				FA99DE3DC79D35044B286044 /* FajrClub */,
+				230569EEF205F5DE49BD7A31 /* FajrClubTests */,
+				09E7F98CA7CBF3353ACD9D19 /* FajrClubWidgets */,
+				44C7E229889FE9D1BB841A79 /* Shared */,
+				3F991ECE9745F67E75B1D747 /* supabase */,
+				B4D5C4CF755002092CD2AC5D /* project.yml */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5619E268CFFE28118C19FC6A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				2FBAED0778F4427EB6D19A4E /* Base.xcconfig */,
+				21AEFD940B78C5B36E73E3FE /* Secrets.xcconfig.example */,
+			);
+			name = Config;
+			sourceTree = "<group>";
+		};
+		FA99DE3DC79D35044B286044 /* FajrClub */ = {
+			isa = PBXGroup;
+			children = (
+				82AAB38811A5DAC47F5738EB /* App */,
+				1FDA0371E154889146429716 /* Core */,
+				7B9EE6319ACF8B2C9DF558DC /* Features */,
+				2F524EE4E83EFC1F471CC995 /* Resources */,
+			);
+			name = FajrClub;
+			sourceTree = "<group>";
+		};
+		82AAB38811A5DAC47F5738EB /* App */ = {
+			isa = PBXGroup;
+			children = (
+				0DF0204BC32067F95A773C35 /* AppState.swift */,
+				623113F1B29579C180F482A1 /* FajrClubApp.swift */,
+				CF00977B928782F5353061D6 /* RootTabView.swift */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		1FDA0371E154889146429716 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				3C677D57C339958C6817931E /* DesignSystem */,
+				704385075EFF10AE12AB605C /* Persistence */,
+				4F3DEF5155751AC2B5C1711D /* Services */,
+			);
+			name = Core;
+			sourceTree = "<group>";
+		};
+		3C677D57C339958C6817931E /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				1AAE951E64AF2E644625B669 /* FajrTheme.swift */,
+			);
+			name = DesignSystem;
+			sourceTree = "<group>";
+		};
+		704385075EFF10AE12AB605C /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				58C34547E34A14497673B36B /* SwiftDataModels.swift */,
+			);
+			name = Persistence;
+			sourceTree = "<group>";
+		};
+		4F3DEF5155751AC2B5C1711D /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				A94B2E40E8B1A4DBE5E02CDE /* ClubService.swift */,
+				1CA0F5DEA982906314D47049 /* FajrAlarmService.swift */,
+				47A0AE3F9467ECACCFB335B3 /* LiveActivityService.swift */,
+				BEE5DA5376F62448FC99D0EA /* LocationQiblaService.swift */,
+				C03BF952AA180564E68F688F /* SubscriptionService.swift */,
+			);
+			name = Services;
+			sourceTree = "<group>";
+		};
+		7B9EE6319ACF8B2C9DF558DC /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				E19B54EBFDAFF668A33A3AEF /* Alarm */,
+				06B7145C1319B2F400F685C7 /* Clubs */,
+				578C5BD1CA42C4C7C78C79EA /* Onboarding */,
+				DAEC3375D54D7DA1F8F79E3B /* Paywall */,
+				CFE07AC225A05A96572F7C4F /* Qibla */,
+				144C89711858DF489A4ADBAD /* Settings */,
+				F697B286658F714C7073CCF2 /* Today */,
+			);
+			name = Features;
+			sourceTree = "<group>";
+		};
+		E19B54EBFDAFF668A33A3AEF /* Alarm */ = {
+			isa = PBXGroup;
+			children = (
+				8ED08A34DA842CC33C8C0D9B /* FajrAlarmView.swift */,
+				DD096B3A0B7B5013CF7B926C /* WakeMissionSheet.swift */,
+			);
+			name = Alarm;
+			sourceTree = "<group>";
+		};
+		06B7145C1319B2F400F685C7 /* Clubs */ = {
+			isa = PBXGroup;
+			children = (
+				9A1A59F8FAC2B83813A4ED65 /* ClubView.swift */,
+			);
+			name = Clubs;
+			sourceTree = "<group>";
+		};
+		578C5BD1CA42C4C7C78C79EA /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				3C9D5C453395C04FB6727CF7 /* OnboardingView.swift */,
+			);
+			name = Onboarding;
+			sourceTree = "<group>";
+		};
+		DAEC3375D54D7DA1F8F79E3B /* Paywall */ = {
+			isa = PBXGroup;
+			children = (
+				F29F6123C3AC24441C2A388C /* PaywallView.swift */,
+			);
+			name = Paywall;
+			sourceTree = "<group>";
+		};
+		CFE07AC225A05A96572F7C4F /* Qibla */ = {
+			isa = PBXGroup;
+			children = (
+				19282B763DD83DD5B2B2D77A /* QiblaView.swift */,
+			);
+			name = Qibla;
+			sourceTree = "<group>";
+		};
+		144C89711858DF489A4ADBAD /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				1F8CCB194F358C741D3EACED /* SettingsView.swift */,
+			);
+			name = Settings;
+			sourceTree = "<group>";
+		};
+		F697B286658F714C7073CCF2 /* Today */ = {
+			isa = PBXGroup;
+			children = (
+				5CDCC12C8E249985E21B7C79 /* TodayView.swift */,
+			);
+			name = Today;
+			sourceTree = "<group>";
+		};
+		2F524EE4E83EFC1F471CC995 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				20E5FFFD95BD2F8101856A40 /* Assets.xcassets */,
+				FF5AB249CAB490D533CF3C3C /* FajrClub.entitlements */,
+				5BFA5A95FA18D6F67D9EC365 /* FajrClub.storekit */,
+				D3D07E0D4992EA7D9FF9AE0B /* Info.plist */,
+				C767D933B8BC5BB3DF2192F0 /* PrivacyInfo.xcprivacy */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		230569EEF205F5DE49BD7A31 /* FajrClubTests */ = {
+			isa = PBXGroup;
+			children = (
+				31362E873958FFE7E5E07DE2 /* AlarmAndSnapshotTests.swift */,
+				23E7602E37C321E3CB30B043 /* ClubAndAffiliateTests.swift */,
+				1745F0ADA6FCC28B695FCF2C /* PrayerEngineTests.swift */,
+			);
+			name = FajrClubTests;
+			sourceTree = "<group>";
+		};
+		09E7F98CA7CBF3353ACD9D19 /* FajrClubWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				25EC42CB8075CB80DCBC1874 /* FajrAlarmLiveActivityWidget.swift */,
+				F6166E4174C98314DC44F885 /* FajrClubWidgets.entitlements */,
+				0C11212C034DB601C168F2FF /* FajrClubWidgetsBundle.swift */,
+				5E19E5FC5EE2073FA92F053E /* FajrLiveActivityWidget.swift */,
+				0566BD7931A3099D0FDEAA0E /* Info.plist */,
+				843DA28B4C705B8C6A536328 /* NextPrayerWidget.swift */,
+				CD0A4680AB1A647BF739C3F0 /* PrivacyInfo.xcprivacy */,
+			);
+			name = FajrClubWidgets;
+			sourceTree = "<group>";
+		};
+		44C7E229889FE9D1BB841A79 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C84C7FE805193B5ADA91FB2F /* AppConstants.swift */,
+				E05635B2E91FAAE6E3A10C1F /* FajrActivityAttributes.swift */,
+				DFE2A8B76674CB4ABFBF55BD /* FajrAlarmMetadata.swift */,
+				477595D93D74179D4EAE76D8 /* FajrAppIntents.swift */,
+				73C296053622350B6DF0EC29 /* PrayerEngine.swift */,
+				8097956A2A87CC26CA9330BA /* PrayerModels.swift */,
+				4DB1B3E204E875F9F820A65A /* SharedScheduleSnapshot.swift */,
+			);
+			name = Shared;
+			sourceTree = "<group>";
+		};
+		3F991ECE9745F67E75B1D747 /* supabase */ = {
+			isa = PBXGroup;
+			children = (
+				F538CE77CFC6960F3183F9FB /* schema.sql */,
+			);
+			name = supabase;
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				26AB64A9B83AE333C37E7FF4 /* FajrClub.app */,
+				F975ECAEB7FFB287B399AB19 /* FajrClubWidgets.appex */,
+				28EFBA2400E32C3EBAA8428C /* FajrClubTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		102F81FE03D51D029B72F747 /* FajrClub */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8F4913D1409213363AAEDD00 /* Build configuration list for PBXNativeTarget "FajrClub" */;
+			buildPhases = (
+				AC2801C32E8A0970677752AC /* Sources */,
+				D7B57E1ADDDB4BF4EC3D19EF /* Frameworks */,
+				3485935788B1BACCEF55C6D6 /* Resources */,
+				C533C74787677E51BAEA9C36 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				085DAAC51CEE5A4127122F3D /* PBXTargetDependency */,
+			);
+			name = FajrClub;
+			productName = FajrClub;
+			productReference = 26AB64A9B83AE333C37E7FF4 /* FajrClub.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E98F40DD3C101F9B416FBAAD /* FajrClubWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7782C06BE84A95680FD9F4B9 /* Build configuration list for PBXNativeTarget "FajrClubWidgets" */;
+			buildPhases = (
+				8565411B55B3ECCB88A85E90 /* Sources */,
+				C3ECFF5A61F7A2CEF81CCAA9 /* Frameworks */,
+				69853FA31464DAEF7AAC0573 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FajrClubWidgets;
+			productName = FajrClubWidgets;
+			productReference = F975ECAEB7FFB287B399AB19 /* FajrClubWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		8D87099DF1B93CEF6BDC77CA /* FajrClubTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BAEDDDDC9608D92E140CA19A /* Build configuration list for PBXNativeTarget "FajrClubTests" */;
+			buildPhases = (
+				9C58759E3B4FC3F8EF79F509 /* Sources */,
+				5106FF1AE36440407B3584D7 /* Frameworks */,
+				3F3C4C9EEB2E0E621B46D24D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8DE12D1EFDAAC1BC265DE485 /* PBXTargetDependency */,
+			);
+			name = FajrClubTests;
+			productName = FajrClubTests;
+			productReference = 28EFBA2400E32C3EBAA8428C /* FajrClubTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		612413269399547714D94723 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					8D87099DF1B93CEF6BDC77CA = {
+						TestTargetID = 102F81FE03D51D029B72F747;
+					};
+				};
+			};
+			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "FajrClub" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9C3925A1C58D23473F08CCC0;
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				102F81FE03D51D029B72F747 /* FajrClub */,
+				E98F40DD3C101F9B416FBAAD /* FajrClubWidgets */,
+				8D87099DF1B93CEF6BDC77CA /* FajrClubTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3485935788B1BACCEF55C6D6 /* Resources (FajrClub) */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0BFFD4D7FF0F09F8EDC428C,
+				8B83ACD4C17B23935AF4798F,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		69853FA31464DAEF7AAC0573 /* Resources (FajrClubWidgets) */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53DA37A4C1311CC0CDE31D20,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F3C4C9EEB2E0E621B46D24D /* Resources (FajrClubTests) */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AC2801C32E8A0970677752AC /* Sources (FajrClub) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E01920B5486736085878C04,
+				5CD6FFE3D80FD3F589F223FD,
+				A670638F5B0A89CF325394F8,
+				95091AE788B76E05E87384B2,
+				4764A1B22EE8E889C5F43156,
+				D6490049A320A528251AA47F,
+				6B4021B44F838A7B5C545053,
+				B825E5DAF8690A88212D106B,
+				9AEEFF84CF6159112F33FD3E,
+				0BFC6B2AC6548B9BEA09C9D8,
+				225299CBE5FFF381C80673C0,
+				784F33C3AB16AEA355AE0B74,
+				2E0A945618A8FF99489A1AC7,
+				DCA89BA21C3C36D6EA23BD95,
+				7E54546761451437FD118D0B,
+				B2A7EA03287F91712F9D9B82,
+				D457DEE1FE9CEF5A1AC5B993,
+				F575E9E468C12B3AF874A588,
+				F879E680D605ACA3403BE485,
+				4CAE3292F4D02F2C4DDF9528,
+				8BA94F28CE914EB7ED45F69C,
+				1AA212D27CE5F6E7ADFF5AC2,
+				4DFEEE81D679FEC8C78017C9,
+				96DE1464025D8AA959F7D258,
+				86A98EF0854F748EC07C8D35,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8565411B55B3ECCB88A85E90 /* Sources (FajrClubWidgets) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1175B5186A4C24ADE484E41E,
+				7CC9C34885D3103CDEBB2A86,
+				BF9D1E88372F6EF29530E076,
+				926CB1FA9C9CF806C27CC36D,
+				7DD1A16B742CA1F783528619,
+				3572A2BFB984A00DD3C68F91,
+				EA1ECEB7A748F9BC4BDAE1BB,
+				306C873E62B21DCE53D34A29,
+				79C43B6274AEB263A1915083,
+				B9D773B44715C575DD1F60A1,
+				255E643365C445E4D4D11449,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9C58759E3B4FC3F8EF79F509 /* Sources (FajrClubTests) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1E003A493263FDB536254D7,
+				A1B7CC72C7D7E7FBC9B349D5,
+				FBAB2D80FF35BDC5A7B3D5FB,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		085DAAC51CEE5A4127122F3D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E98F40DD3C101F9B416FBAAD /* FajrClubWidgets */;
+			targetProxy = CFBDCE3581969E0BC7BF1359 /* PBXContainerItemProxy */;
+		};
+		8DE12D1EFDAAC1BC265DE485 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 102F81FE03D51D029B72F747 /* FajrClub */;
+			targetProxy = 8A8CD802E1516F6124E12832 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		855D4B0C75ECD556474FD8F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = "6.0";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4E74312DBBD620AE1CB5D771 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = "6.0";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2E768656FEA90A5A417905A2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "FajrClub/Resources/FajrClub.entitlements";
+				INFOPLIST_FILE = "FajrClub/Resources/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		62F2F437CA6820650C63E017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "FajrClub/Resources/FajrClub.entitlements";
+				INFOPLIST_FILE = "FajrClub/Resources/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		D98D5CE73E4DDCF8384CE254 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "FajrClubWidgets/FajrClubWidgets.entitlements";
+				INFOPLIST_FILE = "FajrClubWidgets/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		21B325CAF441C1425D7A03E7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "FajrClubWidgets/FajrClubWidgets.entitlements";
+				INFOPLIST_FILE = "FajrClubWidgets/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		EB62918495F34C45AF144EA2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FajrClub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FajrClub";
+			};
+			name = Debug;
+		};
+		170FF30A9BE40629C2D1A5E6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2FBAED0778F4427EB6D19A4E /* Base.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/FajrClub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FajrClub";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "FajrClub" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				855D4B0C75ECD556474FD8F5 /* Debug */,
+				4E74312DBBD620AE1CB5D771 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8F4913D1409213363AAEDD00 /* Build configuration list for PBXNativeTarget "FajrClub" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2E768656FEA90A5A417905A2 /* Debug */,
+				62F2F437CA6820650C63E017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7782C06BE84A95680FD9F4B9 /* Build configuration list for PBXNativeTarget "FajrClubWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D98D5CE73E4DDCF8384CE254 /* Debug */,
+				21B325CAF441C1425D7A03E7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BAEDDDDC9608D92E140CA19A /* Build configuration list for PBXNativeTarget "FajrClubTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB62918495F34C45AF144EA2 /* Debug */,
+				170FF30A9BE40629C2D1A5E6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 612413269399547714D94723 /* Project object */;
+}

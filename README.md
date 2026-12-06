@@ -46,29 +46,63 @@ Most Muslim prayer apps suffer from two chronic failures: aggressive ad networks
 
 ---
 
-## Planned Repository Structure
+## Repository Structure (v1 Xcode Project Ready)
 
-Currently initialized as a lean documentation & planning scaffold (<500 KB) prior to Xcode target generation:
+Built and verified with **Xcode 26.6 (`Build 17F113`)** against **iOS 26.5 SDK** (`Swift 6.0`, deployment target `iOS 26.0+`), with 3 native targets (`FajrClub`, `FajrClubWidgets`, `FajrClubTests`) and zero external package bloat:
 
 ```text
 fajrclub/
 ├── .gitignore
 ├── README.md
-├── docs/
-│   ├── MVP_BLUEPRINT.md          # Complete v1 (Jan 15) + v1.1 (pre-Feb 8) product & build plan
-│   └── DAY1_APPLE_CHECKLIST.md   # Apple Developer, FamilyControls, RevenueCat, Superwall & Review runbook
-├── Config/                       # (Planned) Secrets.xcconfig.example (tracked) + Secrets.xcconfig (ignored)
-├── FajrClub/                     # (Planned) Main SwiftUI iOS target
-│   ├── App/                      # Entry point, AppIntents, BGAppRefreshTask
-│   ├── Features/                 # Prayer, Alarm, Qibla, Clubs, Onboarding, Shield (v1.1)
-│   ├── Core/                     # SwiftData models, Adhan service, Supabase client, RevenueCat wrapper
-│   └── Resources/                # PrivacyInfo.xcprivacy, alarm audio assets, localization
-├── FajrClubWidgets/              # (Planned) WidgetKit + ActivityKit Live Activities extension
-├── FajrClubMonitor/              # (Planned v1.1) DeviceActivityMonitor extension
-├── FajrClubShieldConfig/         # (Planned v1.1) ShieldConfigurationDataSource extension
-├── FajrClubShieldAction/         # (Planned v1.1) ShieldActionDelegate extension
-└── supabase/                     # (Planned) SQL migrations & RLS policies for streak clubs
+├── project.yml                         # XcodeGen-compatible declarative target spec
+├── FajrClub.xcodeproj/                 # Native Xcode project + shared FajrClub scheme (StoreKit wired)
+├── Config/
+│   ├── Base.xcconfig                   # Single-line APP_BUNDLE_ID & APP_GROUP_ID override
+│   └── Secrets.xcconfig.example        # Copy to gitignored Config/Secrets.xcconfig for Team ID & public keys
+├── Shared/                             # Shared across FajrClub, FajrClubWidgets & FajrClubTests
+│   ├── AppConstants.swift              # App Group, legal URLs, StoreKit product IDs, xcconfig readers
+│   ├── PrayerModels.swift              # Prayer, CalculationMethod, AsrMadhhab, HighLatitudeRule, WakeMissionType
+│   ├── PrayerEngine.swift              # Pure-Swift NOAA/Adhan astronomical engine + Qibla + Ramadan 1448 AH math
+│   ├── FajrActivityAttributes.swift    # ActivityKit attributes (Next Prayer + Ramadan Suhoor/Iftar progress)
+│   ├── FajrAlarmMetadata.swift         # AlarmKit AlarmMetadata + AppGroup failsafe state store
+│   ├── FajrAppIntents.swift            # LiveActivityIntent: StartWakeMissionIntent + 30s AlarmStoppedFailsafeIntent
+│   └── SharedScheduleSnapshot.swift    # Offline WidgetKit timeline snapshot via App Group
+├── FajrClub/                           # Main SwiftUI iOS 26.0+ App target ($(APP_BUNDLE_ID))
+│   ├── App/                            # FajrClubApp, AppState, RootTabView (BGAppRefreshTask + SwiftData)
+│   ├── Core/
+│   │   ├── DesignSystem/               # FajrTheme (#090C12 obsidian, #E5A952 horizon gold, #34D399 emerald)
+│   │   ├── Persistence/                # DailyPrayerLog (@Model), StreakCalculator, UserPreferencesStore
+│   │   └── Services/                   # LocationQiblaService, FajrAlarmService (AlarmKit), LiveActivityService,
+│   │                                   # SubscriptionService (StoreKit 2 + affiliate_code), ClubService (Supabase/Local)
+│   ├── Features/                       # Onboarding, Today, Alarm (+ WakeMissionSheet), Qibla, Clubs, Paywall, Settings
+│   └── Resources/                      # Assets.xcassets (AppIcon), Info.plist, Entitlements, PrivacyInfo.xcprivacy, FajrClub.storekit
+├── FajrClubWidgets/                    # WidgetKit + ActivityKit + AlarmKit Live Activity extension ($(APP_BUNDLE_ID).widgets)
+├── FajrClubTests/                      # 16 XCTest unit tests (astronomy, Qibla, clubs, affiliates, streaks, snapshots)
+├── supabase/
+│   └── schema.sql                      # Postgres schema, RLS policies, atomic RPCs & starter MSA affiliate codes
+├── scripts/
+│   └── generate_xcodeproj.py           # Deterministic Xcode project generator
+└── docs/
+    ├── MVP_BLUEPRINT.md                # Complete v1 (Jan 15) + v1.1 (pre-Feb 8) product & build plan
+    └── DAY1_APPLE_CHECKLIST.md         # Apple Developer, FamilyControls, RevenueCat, Superwall & Review runbook
 ```
+
+### Quickstart Build & Test
+
+1. **Optional signing & API keys (for physical iPhone / live Supabase):**
+   ```bash
+   cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
+   # Edit Config/Secrets.xcconfig to set DEVELOPMENT_TEAM, APP_BUNDLE_ID (optional),
+   # SUPABASE_URL, SUPABASE_ANON_KEY, REVENUECAT_PUBLIC_IOS_KEY, SUPERWALL_PUBLIC_API_KEY
+   ```
+   *(Works 100% out-of-the-box in Simulator without creating `Secrets.xcconfig` — includes `FajrClub.storekit` local purchases and pre-seeded `DEMO27` / `UNCMSA` clubs.)*
+2. **Build & run unit tests from terminal:**
+   ```bash
+   xcodebuild -project FajrClub.xcodeproj -scheme FajrClub -destination 'generic/platform=iOS Simulator' build
+   xcodebuild -project FajrClub.xcodeproj -scheme FajrClub -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
+   ```
+3. **Provision Supabase Clubs (when ready for TestFlight):**
+   - Paste `supabase/schema.sql` into your Supabase SQL Editor and enable Anonymous Sign-Ins under Auth → Providers.
 
 ---
 

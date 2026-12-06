@@ -1,0 +1,76 @@
+import XCTest
+@testable import FajrClub
+
+final class AlarmAndSnapshotTests: XCTestCase {
+    func testFajrAlarmMetadataCodableRoundTrip() throws {
+        let metadata = FajrAlarmMetadata(
+            kind: .fajr,
+            label: "Fajr Alarm",
+            mission: .morningDhikr,
+            prayerDateISO: "2026-12-05",
+            failsafeEnabled: true
+        )
+        let data = try JSONEncoder().encode(metadata)
+        let decoded = try JSONDecoder().decode(FajrAlarmMetadata.self, from: data)
+        XCTAssertEqual(decoded, metadata)
+    }
+
+    func testSharedScheduleSnapshotCodableRoundTrip() throws {
+        let snapshot = SharedScheduleSnapshot.fallback(now: Date(timeIntervalSince1970: 1_796_480_000))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(snapshot)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(SharedScheduleSnapshot.self, from: data)
+        XCTAssertEqual(decoded.fajrStreak, snapshot.fajrStreak)
+        XCTAssertEqual(decoded.schedule.location.cityName, "Chapel Hill, NC")
+    }
+
+    func testSharedAlarmStateStoreMissionLifecycle() {
+        let testISO = "2099-01-01"
+        SharedAlarmStateStore.resetMissionCompletionForTesting()
+        XCTAssertFalse(SharedAlarmStateStore.isMissionCompleted(forDateISO: testISO))
+
+        SharedAlarmStateStore.markMissionCompleted(forDateISO: testISO)
+        XCTAssertTrue(SharedAlarmStateStore.isMissionCompleted(forDateISO: testISO))
+        XCTAssertEqual(SharedAlarmStateStore.failsafeRetryCount, 0)
+        XCTAssertNil(SharedAlarmStateStore.activeFailsafeAlarmID)
+
+        SharedAlarmStateStore.resetMissionCompletionForTesting()
+    }
+
+    func testMathChallengeProblemVerification() {
+        let problem = MathChallengeProblem(lhs: 27, rhs: 18)
+        XCTAssertEqual(problem.prompt, "27 + 18 = ?")
+        XCTAssertEqual(problem.answer, 45)
+        XCTAssertEqual(MathChallengeProblem.generateSet(count: 3).count, 3)
+    }
+
+    func testStreakCalculatorConsecutiveAndBestStreaks() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let baseDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 8))!
+
+        func iso(_ offset: Int) -> String {
+            let d = cal.date(byAdding: .day, value: offset, to: baseDate)!
+            return SharedAlarmStateStore.isoDayString(for: d)
+        }
+
+        let logs = [
+            DailyPrayerLog(dateISO: iso(0), fajrCompleted: true),
+            DailyPrayerLog(dateISO: iso(-1), fajrCompleted: true),
+            DailyPrayerLog(dateISO: iso(-2), fajrCompleted: true),
+            // gap at -3
+            DailyPrayerLog(dateISO: iso(-4), fajrCompleted: true),
+            DailyPrayerLog(dateISO: iso(-5), fajrCompleted: true),
+            DailyPrayerLog(dateISO: iso(-6), fajrCompleted: true),
+            DailyPrayerLog(dateISO: iso(-7), fajrCompleted: true)
+        ]
+
+        let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
+        XCTAssertEqual(StreakCalculator.currentFajrStreak(logsByISO: map, today: baseDate, calendar: cal), 3)
+        XCTAssertEqual(StreakCalculator.longestFajrStreak(logs: logs), 4)
+    }
+}
