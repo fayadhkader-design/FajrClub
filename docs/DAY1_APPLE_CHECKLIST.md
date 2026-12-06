@@ -22,23 +22,22 @@
 
 ## 2. Bundle ID & App Group Architecture
 
-> **Pick ONE final reverse-DNS prefix before creating IDs (Bundle IDs cannot be renamed).**
-> Example below uses `com.fajrclub.app` — swap uniformly to `com.fayadhkader.fajrclub` if you prefer your personal namespace.
+> **Locked Reverse-DNS Namespace:** `com.fayadhkader.fajrclub` (Bundle IDs cannot be renamed once created).
 
-- [ ] **Create Shared App Group:** `group.com.fajrclub.app`
+- [ ] **Create Shared App Group:** `group.com.fayadhkader.fajrclub`
   - Shared across all 5 targets so `Adhan-Swift` prayer schedules, active Fajr alarm state, Ramadan toggle, and v1.1 shield flags stay synced across the app, widgets, and extensions.
 - [ ] **Register All 5 Explicit Bundle IDs in Apple Developer Portal (Certificates, Identifiers & Profiles → Identifiers):**
 
 | # | Target Name | Explicit Bundle ID | Ship | Capabilities to Enable |
 |---|---|---|---|---|
-| 1 | `FajrClub` (Main App) | `com.fajrclub.app` | **v1** | App Groups, Push Notifications, Background Modes *(+ FamilyControls in v1.1)* |
-| 2 | `FajrClubWidgets` (Widgets + Live Activities) | `com.fajrclub.app.widgets` | **v1** | App Groups |
-| 3 | `FajrClubMonitor` (`DeviceActivityMonitor`) | `com.fajrclub.app.monitor` | **v1.1** | App Groups *(+ FamilyControls Distribution)* |
-| 4 | `FajrClubShieldConfig` (`ShieldConfiguration`) | `com.fajrclub.app.shield-config` | **v1.1** | App Groups *(+ FamilyControls Distribution)* |
-| 5 | `FajrClubShieldAction` (`ShieldAction`) | `com.fajrclub.app.shield-action` | **v1.1** | App Groups *(+ FamilyControls Distribution)* |
+| 1 | `FajrClub` (Main App) | `com.fayadhkader.fajrclub` | **v1** | App Groups, Push Notifications, Background Modes *(+ FamilyControls in v1.1)* |
+| 2 | `FajrClubWidgets` (Widgets + Live Activities) | `com.fayadhkader.fajrclub.widgets` | **v1** | App Groups |
+| 3 | `FajrClubMonitor` (`DeviceActivityMonitor`) | `com.fayadhkader.fajrclub.monitor` | **v1.1** | App Groups *(+ FamilyControls Distribution)* |
+| 4 | `FajrClubShieldConfig` (`ShieldConfiguration`) | `com.fayadhkader.fajrclub.shield-config` | **v1.1** | App Groups *(+ FamilyControls Distribution)* |
+| 5 | `FajrClubShieldAction` (`ShieldAction`) | `com.fayadhkader.fajrclub.shield-action` | **v1.1** | App Groups *(+ FamilyControls Distribution)* |
 
 - [ ] **Create App Store Connect App Record (`FajrClub`)**
-  - Bind to `com.fajrclub.app`, primary language English (U.S.), SKU `FAJRCLUB_IOS_01`.
+  - Bind to `com.fayadhkader.fajrclub`, primary language English (U.S.), SKU `FAJRCLUB_IOS_01`.
   - *Why Day 1:* Having an existing App Store Connect listing ready strengthens your `FamilyControls` entitlement review and lets you configure StoreKit products early.
 - [ ] **Note on `AlarmKit` (iOS 26+):**
   - `AlarmKit` does **not** require a restricted entitlement request (unlike legacy Critical Alerts). Simply add `NSAlarmKitUsageDescription` in `Info.plist` explaining why FajrClub needs alarm access to wake users reliably for Fajr even in Silent Mode.
@@ -51,10 +50,10 @@
 
 Submit **4 separate requests** today at `https://developer.apple.com/contact/request/family-controls-distribution`:
 
-- [ ] **Request #1:** `com.fajrclub.app` (Main App — requests `.individual` authorization & presents `FamilyActivityPicker`)
-- [ ] **Request #2:** `com.fajrclub.app.monitor` (`DeviceActivityMonitor` — applies/removes `ManagedSettingsStore` shields at scheduled Salah & Bedtime boundaries)
-- [ ] **Request #3:** `com.fajrclub.app.shield-config` (`ShieldConfiguration` — renders static branded Salah/Fajr reminder shield UI)
-- [ ] **Request #4:** `com.fajrclub.app.shield-action` (`ShieldAction` — handles shield button taps and schedules local unlock reminder notification)
+- [ ] **Request #1:** `com.fayadhkader.fajrclub` (Main App — requests `.individual` authorization & presents `FamilyActivityPicker`)
+- [ ] **Request #2:** `com.fayadhkader.fajrclub.monitor` (`DeviceActivityMonitor` — applies/removes `ManagedSettingsStore` shields at scheduled Salah & Bedtime boundaries)
+- [ ] **Request #3:** `com.fayadhkader.fajrclub.shield-config` (`ShieldConfiguration` — renders static branded Salah/Fajr reminder shield UI)
+- [ ] **Request #4:** `com.fayadhkader.fajrclub.shield-action` (`ShieldAction` — handles shield button taps and schedules local unlock reminder notification)
 
 ### Copy-Paste Justification Template (Tailor Target Role Line per Request)
 
@@ -87,19 +86,18 @@ FajrClub uses opaque ApplicationToken / ActivityCategoryToken values strictly on
 - [ ] Create Subscription Group: **`FajrClub Pro`**
 - [ ] Add Auto-Renewable Subscription: `fajrclub_pro_annual` — **$29.99 / year**
   - Add **Introductory Offer:** **7-day Free Trial** (New Subscribers, all territories).
-  - Add **1 Shared Promotional Offer:** Reference Name `MSA Partner 15% Off`, Promotional Offer Identifier **`msa_partner_15off`**, Pay Up Front, **15% off (~$25.49 for 1 year)**, 1 period. *(This single Apple offer powers unlimited MSA & creator affiliate codes!)*
+  - *(v1 MSA Attribution Policy: keep `discount_percent = 0` so all partner codes match StoreKit `Product.displayPrice` 1:1 and donate 20% of net proceeds to the chapter's Ramadan Iftar fund without Promotional Offer new-subscriber friction.)*
 - [ ] Add Auto-Renewable Subscription: `fajrclub_pro_weekly` — **$3.99 / week** *(Ramadan Pass)*
 - [ ] Add Non-Consumable IAP: `fajrclub_pro_lifetime` — **$59.99** *(Lifetime Pro)*
 - [ ] Generate **In-App Purchase Key (`.p8`)** in App Store Connect (Users & Access → Integrations → In-App Purchase), save the Key ID & Issuer ID in your password manager, and keep the `.p8` file **strictly outside this repo**.
 
 ### B. RevenueCat Configuration
-- [ ] Create RevenueCat project **`FajrClub`** + iOS App (`com.fajrclub.app`).
-- [ ] Upload **App-Specific Shared Secret** and **In-App Purchase Key (`.p8`)** to RevenueCat (enables server-side StoreKit 2 Promotional Offer signing for `msa_partner_15off`).
+- [ ] Create RevenueCat project **`FajrClub`** + iOS App (`com.fayadhkader.fajrclub`).
+- [ ] Upload **App-Specific Shared Secret** and **In-App Purchase Key (`.p8`)** to RevenueCat.
 - [ ] Configure **App Store Server Notifications V2** webhook URL from RevenueCat inside App Store Connect (App Information → App Store Server Notifications — both Production & Sandbox URLs).
 - [ ] Create Entitlement: **`pro`** → attach `fajrclub_pro_annual`, `fajrclub_pro_weekly`, and `fajrclub_pro_lifetime`.
-- [ ] Create two Offerings:
-  - `default` (standard $29.99/yr w/ 7-day trial, $3.99/wk, $59.99 lifetime)
-  - `msa_partner` (applies `msa_partner_15off` on Annual for verified `affiliate_code` holders)
+- [ ] Create Offering:
+  - `default` (standard $29.99/yr w/ 7-day trial, $3.99/wk, $59.99 lifetime; MSA partner codes attribute 20% of net proceeds without altering StoreKit display price)
 - [ ] **Typed `affiliate_code` Tracking Convention:**
   - Normalize user-entered code (`code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()`).
   - Validate against Supabase `affiliate_codes` table (`is_active = true`).
@@ -111,7 +109,7 @@ FajrClub uses opaque ApplicationToken / ActivityCategoryToken values strictly on
 - [ ] Build placements:
   - `onboarding_quiz_complete` (multi-page onboarding paywall)
   - `pro_feature_locked` (triggered from Pro wake missions, Dynamic Island Live Activities, creating a club, or >1 blocked app in v1.1)
-  - `msa_code_applied` (shows 15%-off partner banner + "20% donated to [MSA Name]'s Iftar Fund")
+  - `msa_code_applied` (shows partner banner: "20% of net proceeds donated to [MSA Name]'s Ramadan Iftar Fund")
 
 ---
 

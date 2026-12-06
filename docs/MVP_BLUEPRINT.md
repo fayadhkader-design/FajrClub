@@ -61,9 +61,9 @@ Every scope decision below prevents a documented failure mode for solo iOS launc
 
 ### Feature E — Monetization, Onboarding & MSA Affiliate Attribution (`RevenueCat` + `Superwall`)
 - **Multi-Page Superwall Onboarding Quiz:** High-intent, respectful 5-step flow capturing Fajr consistency pain point, Ramadan goal, preferred wake mission, optional MSA/creator code, and tailored paywall.
-- **Typed `affiliate_code` System (Supports 150+ MSAs with 1 Apple Offer):**
+- **Typed `affiliate_code` System (Supports 150+ MSAs with 1:1 StoreKit Pricing):**
   - User enters an MSA or creator code (e.g., `UNCMSA`, `NCSU27`, `MCC27`) during onboarding or in Settings.
-  - App normalizes the code, checks `affiliate_codes`, saves `affiliate_code` as a **RevenueCat Subscriber Attribute**, and unlocks **1 shared 15%-off Apple Promotional Offer** (`msa_partner_15off`) on the Annual plan.
+  - App normalizes the code, validates against Supabase `affiliate_codes` (`discount_percent = 0`, `iftar_share_percent = 20` in v1 so every plan matches StoreKit `Product.displayPrice` 1:1 with zero Guideline 3.1.2(c) / Promotional Offer new-subscriber friction), and saves `affiliate_code` as a **RevenueCat Subscriber Attribute**.
   - Every month, export RevenueCat subscriber revenue grouped by `affiliate_code` and donate **20% of net proceeds** directly to that MSA's Ramadan Iftar fund.
 
 ---
@@ -103,8 +103,8 @@ Every scope decision below prevents a documented failure mode for solo iOS launc
 | Accountability Partner strict unlock code *(v1.1)* | — | Included |
 
 ### Pricing Tiers & Unit Economics (Apple Small Business Program — 15% Fee)
-- **Annual (Default Highlighted):** **$29.99 / year** with **7-day Free Trial** (`~$2.50/mo` | Net after 15% Apple fee: **`$25.49/yr`**; net after 20% MSA affiliate rev-share: **`$20.39/yr`**).
-- **Annual w/ MSA/Creator Code (15% Off Promo Offer):** **$25.49 first year** (Net after Apple fee: `$21.67`; MSA 20% donation: `$4.33/student`).
+- **Annual (Default Highlighted):** **$29.99 / year** with **7-day Free Trial** (`~$2.50/mo` | Net after 15% Apple fee: **`$25.49/yr`**; with MSA/creator code applied: **`$5.10/student` donated to the chapter's Ramadan Iftar fund**, net to founder **`$20.39/yr`**).
+- **MSA / Creator Code Attribution (v1):** `discount_percent = 0` across all plans (`$29.99/yr`, `$3.99/wk`, `$59.99` lifetime) so displayed prices always match StoreKit `Product.displayPrice` 1:1 while attributing **20% of net proceeds** to the partner MSA's Ramadan Iftar fund.
 - **Ramadan Pass (Weekly):** **$3.99 / week** (captures high-intent Ramadan fasters who resist annual plans; Net: `$3.39/wk`).
 - **Lifetime (One-Time IAP):** **$59.99** (converts subscription-averse Muslim users; Net: `$50.99`).
 
@@ -135,7 +135,7 @@ Every scope decision below prevents a documented failure mode for solo iOS launc
 | **Week 1** | **Dec 6 – Dec 12** | **Day-1 Apple Admin + Core Prayer Engine:** Enroll in Apple Developer & Small Business Program; register all 5 Bundle IDs; **submit all 4 `FamilyControls` Distribution requests**; scaffold Xcode project (`FajrClub` + `FajrClubWidgets`); integrate `Adhan-Swift` + `CoreLocation` + Qibla compass + `SwiftData` models; build **Today** and **Qibla** screens. | 12–15 |
 | **Week 2** | **Dec 13 – Dec 19** | **Silent-Mode `AlarmKit` + Wake Missions:** Integrate `AlarmKit` + `AppIntents` lock-screen button; implement rolling 7-day Fajr/Suhoor scheduler (`BGAppRefreshTask`); build Wake Missions (Tap, Adhkar, Barcode, Math) + 30s re-ring failsafe + 5-sec Test Alarm button; stress-test on physical iPhone in Silent Mode & Sleep Focus. | 12–15 |
 | **Week 3** | **Dec 20 – Dec 26** | **Live Activities + Widgets + Supabase Clubs:** Build `ActivityKit` Lock Screen & Dynamic Island countdowns (Next Prayer + Ramadan Suhoor/Iftar); add Lock/Home widgets; provision Supabase Postgres + RLS (`clubs`, `club_members`, `fajr_checkins`, `affiliate_codes`); build **Clubs** tab with 6-char join codes & Share Sheet invite cards. *(Check `FamilyControls` status on Dec 20.)* | 12–15 |
-| **Week 4** | **Dec 27 – Jan 2** | **Monetization + Onboarding + Polish:** Configure App Store Connect products + 1 shared 15%-off Promotional Offer (`msa_partner_15off`); integrate `RevenueCat` + `Superwall`; build 5-step onboarding quiz + typed `affiliate_code` flow; wire Privacy Policy / Terms / Support links; add Delete Club Data & Restore Purchases; polish dark-dawn UI & haptics. | 12–15 |
+| **Week 4** | **Dec 27 – Jan 2** | **Monetization + Onboarding + Polish:** Configure App Store Connect products (Annual w/ 7-day trial, Weekly Ramadan Pass, Lifetime); integrate `RevenueCat` + `Superwall`; build 5-step onboarding quiz + typed `affiliate_code` (20% MSA Iftar fund share) flow; wire Privacy Policy / Terms / Support links; add Delete Club Data & Restore Purchases; polish dark-dawn UI & haptics. | 12–15 |
 | **Week 5** | **Jan 3 – Jan 9** | **TestFlight Pilot + Hardening:** Ship v1 to TestFlight; run 20–50 user beta with UNC MSA & MCC Charlotte; test timezone/DST edge cases, Silent-Mode audio reliability across iPhone models, StoreKit sandbox purchases/trials/restores; generate crisp App Store screenshots + preview clip. | 10–14 |
 | **Week 6** | **Jan 10 – Jan 16** | **App Store Review & v1 Public Launch:** Submit v1 to App Store Review by **Jan 10–11** (leaves 4–5 days buffer for metadata/review revisions); **v1 LIVE by Jan 15, 2027**! Kick off Wave 1 MSA outreach immediately upon live link. | 10–12 |
 | **Weeks 7–8** | **Jan 17 – Jan 31** | **v1.1 `FamilyControls` Salah Shield + Growth Blitz:** Once Apple approves all 4 `FamilyControls` entitlements, add `FajrClubMonitor`, `FajrClubShieldConfig`, and `FajrClubShieldAction` targets; implement Salah Window + Bedtime Shield + 2-tap unlock + Partner Code; TestFlight & submit **v1.1 by Jan 31**. | 12–15 |
@@ -153,7 +153,7 @@ Every scope decision below prevents a documented failure mode for solo iOS launc
 **Unfair Distribution Edge:** Direct local roots (UNC + MCC Charlotte) plus cold outreach to **150+ university MSAs** right when boards are planning Ramadan Iftar budgets and campus challenges.
 
 - **The Irresistible MSA Pitch:**
-  - *"We built a 100% ad-free, zero-tracking Fajr wake-up & Ramadan app (`FajrClub`) with a private 5 AM Fajr streak leaderboard for your MSA. Your chapter gets a custom code (`[SCHOOL]27`) giving students 15% off Pro, and **20% of all net revenue goes directly to your MSA's Ramadan Iftar Fund**."*
+  - *"We built a 100% ad-free, zero-tracking Fajr wake-up & Ramadan app (`FajrClub`) with a private 5 AM Fajr streak leaderboard for your MSA. Your chapter gets a custom code (`[SCHOOL]27`) — students get a 7-day free trial of Pro, and **20% of all net proceeds go directly to your MSA's Ramadan Iftar Fund**."*
 - **Execution Milestones:**
   1. **Dec 15 – Dec 22:** Scrape & verify 150+ US/Canada MSA executive emails & Instagram handles (prioritizing NC/Southeast: UNC, NC State, Duke, UNCC, Wake Forest, UVA, VT, UMD, Georgia Tech, UF, plus top large MSAs like UMich, UT Austin, Rutgers, UTD, UIC).
   2. **Jan 5 – Jan 12:** Seed **Pilot Cohort** (UNC MSA + MCC Charlotte youth group) on TestFlight; record 20-second vertical demo showing iPhone in Silent Mode + Sleep Focus ringing loudly for Fajr and unlocking via Morning Adhkar mission.

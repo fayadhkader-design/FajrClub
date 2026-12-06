@@ -7,7 +7,7 @@ public enum AppConstants {
            !configured.contains("$(") {
             return configured
         }
-        return "group.com.fajrclub.app"
+        return "group.com.fayadhkader.fajrclub"
     }
 
     public static var sharedDefaults: UserDefaults {
@@ -15,7 +15,7 @@ public enum AppConstants {
     }
 
     public static var refreshTaskIdentifier: String {
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.fajrclub.app"
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.fayadhkader.fajrclub"
         return "\(bundleID).refresh-fajr-schedule"
     }
 

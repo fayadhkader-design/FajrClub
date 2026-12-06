@@ -5,7 +5,7 @@
 // Config/Secrets.xcconfig) to re-target every app, widget, test target, and
 // App Group entitlement in a single line.
 
-APP_BUNDLE_ID = com.fajrclub.app
+APP_BUNDLE_ID = com.fayadhkader.fajrclub
 APP_GROUP_ID = group.$(APP_BUNDLE_ID)
 
 // Set your 10-character Apple Developer Team ID in Config/Secrets.xcconfig

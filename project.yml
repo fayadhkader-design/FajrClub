@@ -1,6 +1,6 @@
 name: FajrClub
 options:
-  bundleIdPrefix: com.fajrclub
+  bundleIdPrefix: com.fayadhkader
   deploymentTarget:
     iOS: "26.0"
   xcodeVersion: "26.6"

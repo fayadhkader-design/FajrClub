@@ -32,7 +32,7 @@ Most Muslim prayer apps suffer from two chronic failures: aggressive ad networks
 | **Local Storage** | `SwiftData` | Local device persistence (and optional `.private` iCloud sync only). **No `CKShare`** — SwiftData does not natively support shared CloudKit zones. |
 | **MSA & Friend Clubs** | Supabase (`supabase-swift`, Postgres + RLS) | 6-char join codes (`UNC27F`), anonymous/display-name streak check-ins, zero GPS stored. |
 | **Salah Shield *(v1.1)*** | `FamilyControls`, `ManagedSettings`, `ManagedSettingsUI`, `DeviceActivity` | **Decoupled from v1** so Apple's 2–4+ week entitlement review never blocks Jan 15 launch. Respects static `ShieldConfiguration` + no-`openURL` `ShieldAction` limits. |
-| **Monetization & Paywalls** | `RevenueCat` (StoreKit 2) + `Superwall` | Multi-page onboarding quiz paywall + typed `affiliate_code` subscriber attribute + 1 shared 15%-off Apple Promotional Offer for unlimited MSA/creator codes. |
+| **Monetization & Paywalls** | `RevenueCat` (StoreKit 2) + `Superwall` | Multi-page onboarding quiz paywall + typed `affiliate_code` subscriber attribute (20% net MSA Ramadan Iftar fund share; matches StoreKit `Product.displayPrice` 1:1). |
 | **On-Device AI** | **Intentionally omitted in v1/v1.1** | Apple Intelligence (`Foundation Models`) excludes ~55–65% of active US iPhones (iPhone 13/14/base 15). Deterministic Swift delivers ~$0 marginal COGS on every iOS 26 device. |
 
 ---
