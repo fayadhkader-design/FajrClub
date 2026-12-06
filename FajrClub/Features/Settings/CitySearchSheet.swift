@@ -107,12 +107,12 @@ public struct CitySearchSheet: View {
                             onSelectLocation(nil)
                             dismiss()
                         } label: {
-                            Label("Use Live On-Device GPS", systemImage: "location.viewfinder")
-                                .foregroundStyle(FajrTheme.emerald)
+                            Label("Use Current Location", systemImage: "location")
+                                .foregroundStyle(FajrTheme.accent)
                         }
                         .listRowBackground(FajrTheme.surface)
                     } footer: {
-                        Text("GPS and manual city coordinates compute prayer times & Qibla strictly on-device.")
+                        Text("Coordinates stay on your iPhone.")
                     }
 
                     if model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -184,7 +184,7 @@ public struct CitySearchSheet: View {
                     }
                 }
             }
-            .navigationTitle("Choose Prayer City")
+            .navigationTitle("Choose City")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -192,6 +192,5 @@ public struct CitySearchSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }

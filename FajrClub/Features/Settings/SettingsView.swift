@@ -20,20 +20,17 @@ public struct SettingsView: View {
     public var body: some View {
         @Bindable var bindableState = appState
 
-        ZStack {
-            FajrDawnCanvas()
-
-            Form {
-                proStatusSection
-                focusShieldSection
-                prayerCalculationSection(prefs: $bindableState.preferences)
-                locationPrivacySection(prefs: $bindableState.preferences)
-                ramadanAndLiveSurfaceSection(prefs: $bindableState.preferences)
-                msaAffiliateSection
-                accountAndLegalSection
-            }
-            .scrollContentBackground(.hidden)
+        Form {
+            subscriptionSection
+            focusShieldSection
+            prayerTimesSection(prefs: $bindableState.preferences)
+            locationSection
+            preferencesSection(prefs: $bindableState.preferences)
+            partnerCodeSection
+            legalAndDataSection
         }
+        .scrollContentBackground(.hidden)
+        .background(FajrDawnCanvas())
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
         .sheet(isPresented: $showAdjustmentsSheet) {
@@ -48,11 +45,11 @@ public struct SettingsView: View {
             }
         }
         .alert("Delete Club Data?", isPresented: $showDeleteClubConfirm) {
-            Button("Delete All Club Records", role: .destructive) {
+            Button("Delete Club Data", role: .destructive) {
                 Task {
                     do {
                         try await appState.clubService.deleteMyClubData()
-                        settingsToast = "Your club memberships and check-ins have been deleted."
+                        settingsToast = "Your club memberships and check-ins were deleted."
                     } catch {
                         settingsToast = error.localizedDescription
                     }
@@ -60,15 +57,15 @@ public struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently removes your display name, Fajr streak club memberships, and check-ins from FajrClub.")
+            Text("This permanently removes your display name, club memberships, and Fajr check-ins.")
         }
         .alert("Reset Local Data?", isPresented: $showResetLocalConfirm) {
-            Button("Reset Local Prayer & Alarm Data", role: .destructive) {
+            Button("Reset Local Data", role: .destructive) {
                 Task { await resetLocalDeviceData() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This erases your on-device prayer & fasting logs, disarms local alarms, and lifts any active Focus Shield. Your App Store subscription is unaffected.")
+            Text("This erases your on-device prayer logs, turns off alarms, and lifts any active Focus Shield. Your App Store subscription is unaffected.")
         }
         .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         .onAppear {
@@ -77,39 +74,42 @@ public struct SettingsView: View {
         }
     }
 
-    private var proStatusSection: some View {
+    // MARK: - Subscription
+
+    private var subscriptionSection: some View {
         Section {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(appState.subscriptionService.isPro ? "FajrClub Pro Active" : "FajrClub Free Forever")
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(appState.subscriptionService.isPro ? "FajrClub Pro" : "FajrClub Free")
                         .font(.headline)
                         .foregroundStyle(FajrTheme.textPrimary)
-                    Text(appState.subscriptionService.isPro
-                         ? "All Wake Missions, Live Activities & unlimited MSA clubs unlocked."
-                         : "Upgrade for Pro Wake Missions, Suhoor alarms, Dynamic Island & 20% MSA Iftar share.")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    Text(
+                        appState.subscriptionService.isPro
+                            ? "All wake missions, Focus Shield, Live Activities, and clubs unlocked."
+                            : "Unlock wake missions, Suhoor alarms, Live Activities, and unlimited clubs."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textSecondary)
                 }
+
                 Spacer()
+
                 if !appState.subscriptionService.isPro {
                     Button("Upgrade") {
                         appState.presentPaywall()
                     }
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.obsidian)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(FajrTheme.horizonGold)
-                    .clipShape(Capsule())
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FajrTheme.accent)
                 }
             }
-            .listRowBackground(FajrTheme.surfaceElevated)
+            .padding(.vertical, 4)
+            .listRowBackground(FajrTheme.surface)
 
             if appState.subscriptionService.isPro {
                 Button {
                     showManageSubscriptions = true
                 } label: {
-                    Label("Manage Subscription", systemImage: "creditcard.fill")
+                    Label("Manage Subscription", systemImage: "creditcard")
                         .foregroundStyle(FajrTheme.textPrimary)
                 }
                 .listRowBackground(FajrTheme.surface)
@@ -121,14 +121,16 @@ public struct SettingsView: View {
                     settingsToast = appState.subscriptionService.statusMessage
                 }
             } label: {
-                Label("Restore Purchases", systemImage: "arrow.clockwise.circle")
-                    .foregroundStyle(FajrTheme.horizonGold)
+                Label("Restore Purchases", systemImage: "arrow.clockwise")
+                    .foregroundStyle(FajrTheme.accent)
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Subscription")
+            Text("Membership")
         }
     }
+
+    // MARK: - Focus Shield
 
     private var focusShieldSection: some View {
         let shield = appState.focusShieldService
@@ -137,30 +139,33 @@ public struct SettingsView: View {
                 FocusShieldView()
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: shield.isShieldEngaged ? "lock.shield.fill" : "shield.lefthalf.filled")
-                        .font(.title3)
-                        .foregroundStyle(shield.isShieldEngaged ? FajrTheme.horizonGold : FajrTheme.emerald)
+                    Image(systemName: shield.isShieldEngaged ? "shield.fill" : "shield")
+                        .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.shieldSlate)
+                        .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Salah & Pre-Fajr Focus Shield")
-                            .font(.subheadline.weight(.bold))
+                        Text("Focus Shield")
                             .foregroundStyle(FajrTheme.textPrimary)
-                        Text(shield.isShieldEngaged
-                             ? "Shield currently engaged"
-                             : (shield.activeScheduleCount > 0
-                                ? "\(shield.activeScheduleCount) schedule\(shield.activeScheduleCount == 1 ? "" : "s") armed • \(shield.selectionSummary.totalCount) selected"
-                                : "Block doomscrolling before Fajr & during Salah (1 app Free)"))
-                            .font(.caption)
-                            .foregroundStyle(FajrTheme.textSecondary)
+                        Text(
+                            shield.isShieldEngaged
+                                ? "Active now"
+                                : (shield.activeScheduleCount > 0
+                                    ? "\(shield.activeScheduleCount) \(shield.activeScheduleCount == 1 ? "schedule" : "schedules") active"
+                                    : "Quiet apps before Fajr and during prayer")
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
                     }
                 }
             }
-            .listRowBackground(FajrTheme.surfaceElevated)
+            .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Screen Time Focus Shield")
+            Text("Focus")
         }
     }
 
-    private func prayerCalculationSection(prefs: Binding<UserPreferences>) -> some View {
+    // MARK: - Prayer Times
+
+    private func prayerTimesSection(prefs: Binding<UserPreferences>) -> some View {
         Section {
             Picker("Calculation Method", selection: prefs.calculationMethod) {
                 ForEach(CalculationMethod.allCases) { method in
@@ -187,86 +192,81 @@ public struct SettingsView: View {
                 showAdjustmentsSheet = true
             } label: {
                 HStack {
-                    Label("Manual ± Minute Adjustments", systemImage: "slider.horizontal.3")
+                    Label("Minute Adjustments", systemImage: "slider.horizontal.3")
+                        .foregroundStyle(FajrTheme.textPrimary)
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textMuted)
+                    Text(adjustmentsSummary(prefs.adjustments.wrappedValue))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Prayer Calculations (100% Local)")
+            Text("Prayer Times")
         } footer: {
-            Text("Astronomical calculations run strictly offline on your device. Confirm local masjid iqamah times and moon sighting announcements.")
+            Text("Calculated offline on your iPhone. Confirm local masjid iqamah times.")
         }
     }
 
-    private func locationPrivacySection(prefs: Binding<UserPreferences>) -> some View {
+    // MARK: - Location
+
+    private var locationSection: some View {
         Section {
             HStack {
-                Label("Active Location", systemImage: "location.fill")
+                Label("Current City", systemImage: "location")
                 Spacer()
                 Text(appState.locationService.activeLocation.cityName)
-                    .foregroundStyle(FajrTheme.horizonGold)
+                    .foregroundStyle(FajrTheme.textSecondary)
             }
             .listRowBackground(FajrTheme.surface)
 
             Button {
                 showCitySearchSheet = true
             } label: {
-                HStack {
-                    Label("Search Any City or Use GPS", systemImage: "globe.americas.fill")
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textMuted)
-                }
+                Label("Change City or Use GPS", systemImage: "globe")
+                    .foregroundStyle(FajrTheme.accent)
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Zero-Tracking Location")
+            Text("Location")
         } footer: {
-            Text("GPS coordinates stay strictly in device memory and are never transmitted to any server or third party.")
+            Text("Coordinates stay on your iPhone and are never uploaded.")
         }
     }
 
-    private func ramadanAndLiveSurfaceSection(prefs: Binding<UserPreferences>) -> some View {
+    // MARK: - Preferences
+
+    private func preferencesSection(prefs: Binding<UserPreferences>) -> some View {
         Section {
             Toggle(isOn: prefs.ramadanModeEnabled) {
-                Label("Ramadan Suhoor / Iftar Banner", systemImage: "moon.haze.fill")
+                Label("Ramadan Countdown", systemImage: "moon.haze")
             }
-            .tint(FajrTheme.emerald)
+            .tint(FajrTheme.sage)
             .listRowBackground(FajrTheme.surface)
 
             Toggle(isOn: Binding(
                 get: { prefs.streakFreezeEnabled.wrappedValue && appState.subscriptionService.isPro },
                 set: { newValue in
                     if newValue && !appState.subscriptionService.isPro {
-                        appState.presentPaywall(headline: "Protect your Fajr streak with Weekly Freeze")
+                        appState.presentPaywall(headline: "Protect your streak with a weekly freeze.")
                         return
                     }
                     prefs.streakFreezeEnabled.wrappedValue = newValue
                 }
             )) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Label("Weekly Streak Freeze", systemImage: "snowflake")
                     if !appState.subscriptionService.isPro {
-                        Text("PRO")
-                            .font(.system(size: 9, weight: .heavy))
-                            .foregroundStyle(FajrTheme.obsidian)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(FajrTheme.horizonGold)
-                            .clipShape(Capsule())
+                        Spacer()
+                        FajrQuietBadge("Pro")
                     }
                 }
             }
-            .tint(FajrTheme.horizonGold)
+            .tint(FajrTheme.accent)
             .listRowBackground(FajrTheme.surface)
 
             HStack {
-                TextField("Your Club Display Name", text: $displayNameInput)
+                TextField("Club Display Name", text: $displayNameInput)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
                 Button("Save") {
@@ -277,34 +277,38 @@ public struct SettingsView: View {
                         do {
                             try await appState.clubService.updateDisplayName(clean)
                             HapticEngine.success()
-                            settingsToast = "Club display name updated to \(clean)."
+                            settingsToast = "Display name updated to \(clean)."
                         } catch {
                             settingsToast = error.localizedDescription
                         }
                     }
                 }
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.horizonGold)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(FajrTheme.accent)
             }
             .listRowBackground(FajrTheme.surface)
 
             Button {
                 prefs.hasCompletedOnboarding.wrappedValue = false
             } label: {
-                Label("Replay Onboarding Setup", systemImage: "arrow.counterclockwise")
+                Label("Replay Setup", systemImage: "arrow.counterclockwise")
+                    .foregroundStyle(FajrTheme.textPrimary)
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Display & Onboarding")
+            Text("Display & Profile")
         }
     }
 
-    private var msaAffiliateSection: some View {
+    // MARK: - Partner Code
+
+    private var partnerCodeSection: some View {
         Section {
             HStack {
-                TextField("MSA / Creator Code (e.g. UNCMSA)", text: $affiliateCodeInput)
+                TextField("MSA or partner code", text: $affiliateCodeInput)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
+                    .font(FajrType.code)
                 Button("Apply") {
                     Task {
                         _ = await appState.subscriptionService.applyAffiliateCode(affiliateCodeInput) { code in
@@ -313,45 +317,49 @@ public struct SettingsView: View {
                         settingsToast = appState.subscriptionService.statusMessage
                     }
                 }
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.horizonGold)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(FajrTheme.accent)
             }
             .listRowBackground(FajrTheme.surface)
 
             if let partner = appState.subscriptionService.appliedAffiliate {
                 HStack {
                     Text("\(partner.partnerName) (\(partner.code))")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FajrTheme.emerald)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.sage)
                     Spacer()
-                    Button("Clear") {
+                    Button("Remove") {
                         appState.subscriptionService.clearAffiliateCode()
                         affiliateCodeInput = ""
                     }
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.textMuted)
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textSecondary)
                 }
                 .listRowBackground(FajrTheme.surface)
             }
         } header: {
-            Text("MSA 20% Iftar Partner Code")
+            Text("MSA Partner Code")
+        } footer: {
+            Text("Attributes 20% of net Pro proceeds to your MSA's Ramadan Iftar fund.")
         }
     }
 
-    private var accountAndLegalSection: some View {
+    // MARK: - Legal & Data
+
+    private var legalAndDataSection: some View {
         Section {
             Link(destination: AppConstants.Legal.privacyPolicyURL) {
-                Label("Privacy Policy", systemImage: "hand.raised.fill")
+                Label("Privacy Policy", systemImage: "hand.raised")
             }
             .listRowBackground(FajrTheme.surface)
 
             Link(destination: AppConstants.Legal.termsOfUseURL) {
-                Label("Terms of Use (EULA)", systemImage: "doc.text.fill")
+                Label("Terms of Use", systemImage: "doc.text")
             }
             .listRowBackground(FajrTheme.surface)
 
             Link(destination: AppConstants.Legal.supportURL) {
-                Label("Support & FAQ", systemImage: "questionmark.circle.fill")
+                Label("Support", systemImage: "questionmark.circle")
             }
             .listRowBackground(FajrTheme.surface)
 
@@ -371,15 +379,20 @@ public struct SettingsView: View {
 
             if let settingsToast {
                 Text(settingsToast)
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.emerald)
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.sage)
                     .listRowBackground(FajrTheme.surface)
             }
         } header: {
-            Text("Privacy, Legal & Data Deletion")
+            Text("Privacy & Data")
         } footer: {
-            Text("FajrClub v1.0.0 • Zero ad SDKs • Zero IDFA tracking.")
+            Text("FajrClub 1.0")
         }
+    }
+
+    private func adjustmentsSummary(_ adj: PrayerAdjustments) -> String {
+        let nonZero = [adj.fajr, adj.sunrise, adj.dhuhr, adj.asr, adj.maghrib, adj.isha].filter { $0 != 0 }.count
+        return nonZero == 0 ? "None" : "\(nonZero) adjusted"
     }
 
     private func resetLocalDeviceData() async {
@@ -403,7 +416,7 @@ public struct SettingsView: View {
         appState.persistWidgetSnapshot(completedPrayersToday: [], fajrStreak: 0)
         displayNameInput = ""
         HapticEngine.success()
-        settingsToast = "Local prayer history, alarms, and Focus Shield settings have been reset."
+        settingsToast = "Local prayer logs, alarms, and Focus Shield settings were reset."
     }
 }
 
@@ -414,21 +427,26 @@ private struct ManualAdjustmentsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                stepperRow("Fajr", value: $adjustments.fajr)
-                stepperRow("Sunrise", value: $adjustments.sunrise)
-                stepperRow("Dhuhr", value: $adjustments.dhuhr)
-                stepperRow("Asr", value: $adjustments.asr)
-                stepperRow("Maghrib", value: $adjustments.maghrib)
-                stepperRow("Isha", value: $adjustments.isha)
+                Section {
+                    stepperRow("Fajr", value: $adjustments.fajr)
+                    stepperRow("Sunrise", value: $adjustments.sunrise)
+                    stepperRow("Dhuhr", value: $adjustments.dhuhr)
+                    stepperRow("Asr", value: $adjustments.asr)
+                    stepperRow("Maghrib", value: $adjustments.maghrib)
+                    stepperRow("Isha", value: $adjustments.isha)
+                }
 
                 Section {
                     Button("Reset All to 0 min") {
                         adjustments = .zero
                     }
-                    .foregroundStyle(FajrTheme.horizonGold)
+                    .foregroundStyle(FajrTheme.accent)
+                    .listRowBackground(FajrTheme.surface)
                 }
             }
-            .navigationTitle("Manual Adjustments")
+            .scrollContentBackground(.hidden)
+            .background(FajrDawnCanvas())
+            .navigationTitle("Minute Adjustments")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -436,7 +454,6 @@ private struct ManualAdjustmentsSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private func stepperRow(_ title: String, value: Binding<Int>) -> some View {
@@ -445,9 +462,10 @@ private struct ManualAdjustmentsSheet: View {
                 Text(title)
                 Spacer()
                 Text(value.wrappedValue >= 0 ? "+\(value.wrappedValue) min" : "\(value.wrappedValue) min")
-                    .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                    .foregroundStyle(FajrTheme.horizonGold)
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(value.wrappedValue == 0 ? FajrTheme.textSecondary : FajrTheme.accent)
             }
         }
+        .listRowBackground(FajrTheme.surface)
     }
 }
