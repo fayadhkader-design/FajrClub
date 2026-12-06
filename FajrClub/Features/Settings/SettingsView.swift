@@ -1,13 +1,16 @@
 import StoreKit
+import SwiftData
 import SwiftUI
 
 public struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
 
     @State private var showAdjustmentsSheet = false
     @State private var showCitySearchSheet = false
     @State private var showManageSubscriptions = false
     @State private var showDeleteClubConfirm = false
+    @State private var showResetLocalConfirm = false
     @State private var displayNameInput = ""
     @State private var affiliateCodeInput = ""
     @State private var settingsToast: String?
@@ -58,6 +61,14 @@ public struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This permanently removes your display name, Fajr streak club memberships, and check-ins from FajrClub.")
+        }
+        .alert("Reset Local Data?", isPresented: $showResetLocalConfirm) {
+            Button("Reset Local Prayer & Alarm Data", role: .destructive) {
+                Task { await resetLocalDeviceData() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This erases your on-device prayer & fasting logs, disarms local alarms, and lifts any active Focus Shield. Your App Store subscription is unaffected.")
         }
         .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         .onAppear {
@@ -351,6 +362,13 @@ public struct SettingsView: View {
             }
             .listRowBackground(FajrTheme.surface)
 
+            Button(role: .destructive) {
+                showResetLocalConfirm = true
+            } label: {
+                Label("Reset Local Data", systemImage: "arrow.counterclockwise.circle")
+            }
+            .listRowBackground(FajrTheme.surface)
+
             if let settingsToast {
                 Text(settingsToast)
                     .font(.caption)
@@ -362,6 +380,30 @@ public struct SettingsView: View {
         } footer: {
             Text("FajrClub v1.0.0 • Zero ad SDKs • Zero IDFA tracking.")
         }
+    }
+
+    private func resetLocalDeviceData() async {
+        try? modelContext.delete(model: DailyPrayerLog.self)
+        try? modelContext.save()
+
+        appState.alarmService.emergencyDisarmFailsafe()
+        appState.focusShieldService.stopAllMonitoring()
+        FocusShieldStateStore.clearShield()
+        appState.focusShieldService.refreshState()
+        await appState.liveActivityService.endAll()
+
+        var fresh = UserPreferences()
+        fresh.hasCompletedOnboarding = true
+        fresh.fajrAlarmEnabled = false
+        fresh.prayerReminderNotifications = []
+        appState.preferences = fresh
+
+        await appState.syncAlarms()
+        await appState.syncNotifications()
+        appState.persistWidgetSnapshot(completedPrayersToday: [], fajrStreak: 0)
+        displayNameInput = ""
+        HapticEngine.success()
+        settingsToast = "Local prayer history, alarms, and Focus Shield settings have been reset."
     }
 }
 
