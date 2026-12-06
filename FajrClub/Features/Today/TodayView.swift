@@ -40,14 +40,14 @@ public struct TodayView: View {
                 )
 
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 20) {
                         dawnHeader(now: now, nextEntry: nextEntry)
+
+                        prayerLedger(nextEntry: nextEntry)
 
                         if appState.preferences.ramadanModeEnabled {
                             ramadanStrip(now: now, ramadan: ramadan)
                         }
-
-                        prayerLedger(nextEntry: nextEntry)
 
                         quickControlsGroup
 
@@ -174,33 +174,39 @@ public struct TodayView: View {
     private func ramadanStrip(now: Date, ramadan: RamadanCountdownState) -> some View {
         let progress = ramadan.progress(at: now)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(ramadan.phase.label, systemImage: ramadan.phase.sfSymbol)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(FajrTheme.textPrimary)
-                Spacer()
-                if let day = ramadan.ramadanDayNumber {
+            if let day = ramadan.ramadanDayNumber {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(ramadan.phase.label, systemImage: ramadan.phase.sfSymbol)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Spacer()
                     Text("Day \(day)")
                         .font(.footnote.weight(.medium).monospacedDigit())
                         .foregroundStyle(FajrTheme.sage)
-                } else {
-                    Text("\(ramadan.daysUntilRamadan2027) days to Ramadan")
+                }
+
+                ProgressView(value: progress)
+                    .tint(FajrTheme.sage)
+
+                HStack {
+                    Text("\(FajrDateFormatting.countdownString(from: now, to: ramadan.windowEnd)) left")
+                        .font(.footnote.weight(.medium).monospacedDigit())
+                        .foregroundStyle(FajrTheme.sage)
+                    Spacer()
+                    Text("Ends \(FajrDateFormatting.timeString(ramadan.windowEnd))")
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
-            }
-
-            ProgressView(value: progress)
-                .tint(FajrTheme.sage)
-
-            HStack {
-                Text("\(FajrDateFormatting.countdownString(from: now, to: ramadan.windowEnd)) left")
-                    .font(.footnote.weight(.medium).monospacedDigit())
-                    .foregroundStyle(FajrTheme.sage)
-                Spacer()
-                Text("Ends \(FajrDateFormatting.timeString(ramadan.windowEnd))")
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(FajrTheme.textSecondary)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("Ramadan", systemImage: "moon.haze")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Spacer()
+                    Text("In \(ramadan.daysUntilRamadan2027) days")
+                        .font(.subheadline.weight(.medium).monospacedDigit())
+                        .foregroundStyle(FajrTheme.sage)
+                }
             }
         }
         .padding(16)
@@ -237,14 +243,6 @@ public struct TodayView: View {
                                 Text(entry.prayer.arabicName)
                                     .font(.subheadline)
                                     .foregroundStyle(FajrTheme.textTertiary)
-
-                                if isNext {
-                                    Circle()
-                                        .fill(FajrTheme.accent)
-                                        .frame(width: 5, height: 5)
-                                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 3 }
-                                        .accessibilityLabel("Next prayer")
-                                }
                             }
 
                             Spacer()
