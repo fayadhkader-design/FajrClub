@@ -43,6 +43,19 @@ public struct TodayView: View {
                         headerStrip
                         heroCountdownCard(now: now, nextEntry: nextEntry)
                         quickActionPills
+                        if let liveNote = appState.liveActivityService.statusMessage {
+                            HStack(spacing: 8) {
+                                Image(systemName: "info.circle.fill")
+                                    .foregroundStyle(FajrTheme.horizonGold)
+                                Text(liveNote)
+                                    .font(.caption)
+                                    .foregroundStyle(FajrTheme.textSecondary)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .fajrCard()
+                        }
                         focusShieldQuickCard
                         if appState.preferences.ramadanModeEnabled {
                             ramadanBanner(now: now, ramadan: ramadan)
