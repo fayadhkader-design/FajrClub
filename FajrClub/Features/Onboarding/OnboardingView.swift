@@ -11,9 +11,9 @@ public struct OnboardingView: View {
 
     private let wakeGoals = [
         "Wake up on Silent Mode every Fajr",
-        "Lock in a 30-day Ramadan 2027 streak",
+        "Build a consistent 30-day Fajr habit",
         "Stop snoozing past Sunrise",
-        "Build a 5 AM MSA accountability habit"
+        "Pray Fajr with friends or an MSA"
     ]
 
     public init() {}
@@ -28,23 +28,26 @@ public struct OnboardingView: View {
                     .padding(.top, 14)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 20) {
+                    VStack(alignment: .leading, spacing: 22) {
                         switch currentStep {
                         case 0: stepOneGoal
                         case 1: stepTwoCalculation
                         case 2: stepThreePermissions
-                        default: stepFourDayZeroPreview
+                        default: stepFourSchedulePreview
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 20)
+                    .padding(.vertical, 22)
                 }
 
-                footerControls
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-                    .padding(.top, 10)
-                    .background(FajrTheme.obsidian.opacity(0.92))
+                VStack(spacing: 0) {
+                    FajrHairline()
+                    footerControls
+                        .padding(.horizontal, 20)
+                        .padding(.top, 14)
+                        .padding(.bottom, 18)
+                }
+                .background(FajrTheme.canvas)
             }
         }
         .onAppear {
@@ -62,172 +65,174 @@ public struct OnboardingView: View {
     }
 
     private var progressHeader: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "moon.stars.fill")
-                        .foregroundStyle(FajrTheme.horizonGold)
-                    Text("FajrClub")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                }
+                Text("FajrClub")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FajrTheme.textPrimary)
                 Spacer()
-                Text("Step \(currentStep + 1) of 4")
-                    .font(.caption.weight(.semibold))
+                Text("\(currentStep + 1) of 4")
+                    .font(.footnote.monospacedDigit())
                     .foregroundStyle(FajrTheme.textSecondary)
             }
 
             HStack(spacing: 6) {
                 ForEach(0..<4, id: \.self) { index in
                     Capsule()
-                        .fill(index <= currentStep ? FajrTheme.horizonGold : FajrTheme.borderStrong)
-                        .frame(height: 4)
+                        .fill(index <= currentStep ? FajrTheme.accent : FajrTheme.surfaceElevated)
+                        .frame(height: 3)
                 }
             }
         }
     }
 
-    // MARK: - Step 1: Fajr Wake Goal
+    // MARK: - Step 1: Welcome & Goal
 
     private var stepOneGoal: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                FajrStatusPill("Zero Ads • Zero Tracking", systemImage: "lock.shield.fill", tint: FajrTheme.emerald)
-
-                Text("Wake up for Fajr — even on Silent Mode.")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Wake up for Fajr.")
+                    .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("Built for iOS 26 AlarmKit so your phone wakes you reliably without selling your location or cluttering prayer times with ads.")
+                Text("Silent-Mode alarms, local prayer times, and quiet accountability with no ads or tracking.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("YOUR FIRST NAME (FOR MSA CLUBS)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
+                FajrSectionTitle("Your Name", trailing: "Optional")
 
-                TextField("e.g. Amina", text: $displayName)
+                TextField("First name for clubs", text: $displayName)
                     .textInputAutocapitalization(.words)
-                    .padding(14)
-                    .background(FajrTheme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(FajrTheme.borderStrong, lineWidth: 1)
-                    )
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .fajrGroup()
                     .foregroundStyle(FajrTheme.textPrimary)
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text("WHAT IS YOUR FAJR GOAL?")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
+            VStack(alignment: .leading, spacing: 8) {
+                FajrSectionTitle("Primary Focus")
 
-                ForEach(wakeGoals, id: \.self) { goal in
-                    let isSelected = selectedGoal == goal
-                    Button {
-                        HapticEngine.selection()
-                        selectedGoal = goal
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(isSelected ? FajrTheme.horizonGold : FajrTheme.textMuted)
-                                .font(.title3)
-                            Text(goal)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(FajrTheme.textPrimary)
-                                .multilineTextAlignment(.leading)
-                            Spacer()
+                VStack(spacing: 0) {
+                    ForEach(Array(wakeGoals.enumerated()), id: \.element) { index, goal in
+                        let isSelected = selectedGoal == goal
+                        Button {
+                            HapticEngine.selection()
+                            selectedGoal = goal
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3.weight(.light))
+                                    .foregroundStyle(isSelected ? FajrTheme.accent : FajrTheme.textTertiary)
+                                Text(goal)
+                                    .font(.body)
+                                    .foregroundStyle(FajrTheme.textPrimary)
+                                    .multilineTextAlignment(.leading)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
                         }
-                        .padding(14)
-                        .fajrCard(
-                            elevated: isSelected,
-                            accentBorder: isSelected ? FajrTheme.horizonGold.opacity(0.65) : nil
-                        )
+                        .buttonStyle(.plain)
+
+                        if index < wakeGoals.count - 1 {
+                            FajrHairline(leadingInset: 50)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
+                .fajrGroup()
             }
         }
     }
 
-    // MARK: - Step 2: Calculation Method & Madhhab
+    // MARK: - Step 2: Calculation Method
 
     private var stepTwoCalculation: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Calculation Method")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("All solar angles are computed 100% locally on your iPhone. Switch anytime in Settings.")
+                Text("Computed offline on your iPhone. You can change this anytime in Settings.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
 
-            // Live preview of today's Fajr & Maghrib
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("FAJR PREVIEW")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.horizonGold)
+            // Live Fajr & Maghrib preview strip
+            HStack(spacing: 0) {
+                VStack(spacing: 3) {
+                    Text("Fajr")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textSecondary)
                     Text(FajrDateFormatting.timeString(appState.todaySchedule.fajr))
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(FajrTheme.textPrimary)
+                        .font(FajrType.metricValue)
+                        .foregroundStyle(FajrTheme.accent)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text("MAGHRIB PREVIEW")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.emerald)
-                    Text(FajrDateFormatting.timeString(appState.todaySchedule.maghrib))
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                }
-            }
-            .padding(16)
-            .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.35))
+                .frame(maxWidth: .infinity)
 
-            VStack(spacing: 10) {
-                ForEach(CalculationMethod.allCases) { method in
+                Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 32)
+
+                VStack(spacing: 3) {
+                    Text("Maghrib")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                    Text(FajrDateFormatting.timeString(appState.todaySchedule.maghrib))
+                        .font(FajrType.metricValue)
+                        .foregroundStyle(FajrTheme.textPrimary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.vertical, 14)
+            .fajrGroup()
+
+            VStack(spacing: 0) {
+                ForEach(Array(CalculationMethod.allCases.enumerated()), id: \.element.id) { index, method in
                     let selected = appState.preferences.calculationMethod == method
                     Button {
                         HapticEngine.selection()
                         appState.preferences.calculationMethod = method
                     } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(method.displayName)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.body)
                                     .foregroundStyle(FajrTheme.textPrimary)
                                 Text(method.subtitle)
-                                    .font(.caption)
+                                    .font(.footnote)
                                     .foregroundStyle(FajrTheme.textSecondary)
                             }
                             Spacer()
-                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selected ? FajrTheme.horizonGold : FajrTheme.textMuted)
+                            if selected {
+                                Image(systemName: "checkmark")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(FajrTheme.accent)
+                            }
                         }
-                        .padding(14)
-                        .fajrCard(elevated: selected, accentBorder: selected ? FajrTheme.horizonGold.opacity(0.6) : nil)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 13)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+
+                    if index < CalculationMethod.allCases.count - 1 {
+                        FajrHairline(leadingInset: 16)
+                    }
                 }
             }
+            .fajrGroup()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("ASR MADHHAB")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
+                FajrSectionTitle("Asr Madhhab")
 
                 Picker("Asr Madhhab", selection: Binding(
                     get: { appState.preferences.asrMadhhab },
                     set: { appState.preferences.asrMadhhab = $0 }
                 )) {
                     ForEach(AsrMadhhab.allCases) { madhhab in
-                        Text(madhhab.displayName).tag(madhhab)
+                        Text(madhhab.shortName).tag(madhhab)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -235,36 +240,34 @@ public struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 3: Location Privacy, AlarmKit & Optional MSA Code
+    // MARK: - Step 3: Location & Alarms
 
     private var stepThreePermissions: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Permissions & Privacy")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Location & Alarms")
+                    .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("FajrClub keeps GPS strictly in device memory and uses native iOS 26 AlarmKit for Silent-Mode Fajr reliability.")
+                Text("Allow location for accurate local times and alarm access so Fajr rings through Silent Mode.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
 
-            // Location Card
-            VStack(alignment: .leading, spacing: 12) {
+            // Location group
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Image(systemName: "location.fill")
-                        .foregroundStyle(FajrTheme.emerald)
-                    Text("On-Device Prayer Location")
+                    Label("Location", systemImage: "location")
                         .font(.headline)
                         .foregroundStyle(FajrTheme.textPrimary)
                     Spacer()
                     Text(appState.locationService.activeLocation.cityName)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FajrTheme.horizonGold)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
 
-                Text("Coordinates compute Fajr & Qibla in RAM only — 0 bytes ever leave your iPhone.")
-                    .font(.caption)
+                Text("Coordinates stay on your iPhone and are never sent to any server.")
+                    .font(.footnote)
                     .foregroundStyle(FajrTheme.textSecondary)
 
                 HStack(spacing: 10) {
@@ -273,7 +276,7 @@ public struct OnboardingView: View {
                         appState.preferences.manualLocation = nil
                         appState.locationService.requestLocationPermissionAndFix()
                     } label: {
-                        Label("Use On-Device GPS", systemImage: "location.viewfinder")
+                        Text("Use GPS")
                     }
                     .buttonStyle(FajrSecondaryButtonStyle())
 
@@ -281,35 +284,30 @@ public struct OnboardingView: View {
                         HapticEngine.light()
                         showCitySearchSheet = true
                     } label: {
-                        Text("Search City")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(FajrTheme.horizonGold)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 13)
-                            .background(FajrTheme.surfaceElevated)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        Text("Choose City")
                     }
+                    .buttonStyle(FajrSecondaryButtonStyle())
                 }
             }
             .padding(16)
-            .fajrCard()
+            .fajrGroup()
 
-            // AlarmKit Card
-            VStack(alignment: .leading, spacing: 12) {
+            // Alarm access group
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Image(systemName: "alarm.waves.left.and.right.fill")
-                        .foregroundStyle(FajrTheme.horizonGold)
-                    Text("Silent-Mode AlarmKit Access")
+                    Label("Silent-Mode Alarms", systemImage: "alarm")
                         .font(.headline)
                         .foregroundStyle(FajrTheme.textPrimary)
                     Spacer()
                     if appState.alarmService.isAuthorized {
-                        FajrStatusPill("Authorized", systemImage: "checkmark.seal.fill", tint: FajrTheme.emerald)
+                        Label("Allowed", systemImage: "checkmark")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.sage)
                     }
                 }
 
-                Text("Required for Fajr and Suhoor alarms to ring clearly when Silent Mode or Sleep Focus is active.")
-                    .font(.caption)
+                Text("Lets Fajr and Suhoor alarms ring even when Silent Mode or Sleep Focus is on.")
+                    .font(.footnote)
                     .foregroundStyle(FajrTheme.textSecondary)
 
                 Button {
@@ -320,113 +318,106 @@ public struct OnboardingView: View {
                         }
                     }
                 } label: {
-                    Label(
-                        appState.alarmService.isAuthorized ? "AlarmKit Enabled" : "Enable Silent-Mode Alarms",
-                        systemImage: appState.alarmService.isAuthorized ? "checkmark.circle.fill" : "bell.badge.fill"
-                    )
+                    Text(appState.alarmService.isAuthorized ? "Alarms Enabled" : "Allow Alarms")
                 }
-                .buttonStyle(FajrPrimaryButtonStyle())
+                .buttonStyle(
+                    FajrPrimaryButtonStyle(
+                        tint: appState.alarmService.isAuthorized ? FajrTheme.sage.opacity(0.16) : FajrTheme.accent,
+                        foreground: appState.alarmService.isAuthorized ? FajrTheme.sage : FajrTheme.onAccent
+                    )
+                )
             }
             .padding(16)
-            .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.35))
+            .fajrGroup()
 
             // Optional MSA Partner Code
             VStack(alignment: .leading, spacing: 10) {
-                Text("MSA OR CREATOR CODE (OPTIONAL)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
+                FajrSectionTitle("MSA Partner Code", trailing: "Optional")
 
-                HStack(spacing: 10) {
-                    TextField("e.g. UNCMSA or NCSU27", text: $msaCodeInput)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .padding(12)
-                        .background(FajrTheme.surfaceElevated)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .foregroundStyle(FajrTheme.textPrimary)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        TextField("e.g. UNCMSA", text: $msaCodeInput)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .font(FajrType.code)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(FajrTheme.surfaceElevated)
+                            )
 
-                    Button("Apply") {
-                        Task {
-                            let ok = await appState.subscriptionService.applyAffiliateCode(msaCodeInput) { code in
-                                await appState.clubService.validateAffiliateCode(code)
-                            }
-                            codeStatusText = appState.subscriptionService.statusMessage
-                            if ok {
-                                msaCodeInput = appState.subscriptionService.appliedAffiliate?.code ?? msaCodeInput
+                        Button("Apply") {
+                            Task {
+                                let ok = await appState.subscriptionService.applyAffiliateCode(msaCodeInput) { code in
+                                    await appState.clubService.validateAffiliateCode(code)
+                                }
+                                codeStatusText = appState.subscriptionService.statusMessage
+                                if ok {
+                                    msaCodeInput = appState.subscriptionService.appliedAffiliate?.code ?? msaCodeInput
+                                }
                             }
                         }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
+                        .padding(.horizontal, 8)
                     }
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(FajrTheme.obsidian)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(FajrTheme.horizonGold)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
 
-                if let codeStatusText {
-                    Text(codeStatusText)
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.emerald)
-                } else {
-                    Text("Attributes your Pro subscription so 20% of net proceeds are donated directly to your MSA's Ramadan Iftar fund.")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    Text(codeStatusText ?? "20% of net Pro proceeds support your MSA's Ramadan Iftar fund.")
+                        .font(.footnote)
+                        .foregroundStyle(codeStatusText != nil ? FajrTheme.sage : FajrTheme.textSecondary)
                 }
+                .padding(14)
+                .fajrGroup()
             }
-            .padding(16)
-            .fajrCard()
         }
     }
 
-    // MARK: - Step 4: Day-0 Schedule & 5s Test Preview
+    // MARK: - Step 4: Today's Schedule Preview
 
-    private var stepFourDayZeroPreview: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 8) {
-                FajrStatusPill("Ready for Fajr", systemImage: "sparkles", tint: FajrTheme.horizonGold)
-                Text("Your Day-0 Schedule")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+    private var stepFourSchedulePreview: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Today's Schedule")
+                    .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
-                Text("\(appState.todaySchedule.location.cityName) • \(appState.todaySchedule.method.shortName) • \(appState.todaySchedule.madhhab.shortName)")
+
+                Text("\(appState.todaySchedule.location.cityName) · \(appState.todaySchedule.method.shortName)")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
 
-            VStack(spacing: 10) {
-                ForEach(appState.todaySchedule.entries) { entry in
-                    HStack {
+            VStack(spacing: 0) {
+                ForEach(Array(appState.todaySchedule.entries.enumerated()), id: \.element.id) { index, entry in
+                    HStack(spacing: 12) {
                         Image(systemName: entry.prayer.sfSymbol)
-                            .foregroundStyle(entry.prayer == .fajr ? FajrTheme.horizonGold : FajrTheme.textSecondary)
+                            .font(.body)
+                            .foregroundStyle(entry.prayer == .fajr ? FajrTheme.accent : FajrTheme.textSecondary)
                             .frame(width: 24)
                         Text(entry.prayer.displayName)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.body)
                             .foregroundStyle(FajrTheme.textPrimary)
                         Spacer()
                         Text(FajrDateFormatting.timeString(entry.time))
-                            .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                            .foregroundStyle(entry.prayer == .fajr ? FajrTheme.horizonGold : FajrTheme.textPrimary)
+                            .font(FajrType.timeValue)
+                            .foregroundStyle(entry.prayer == .fajr ? FajrTheme.accent : FajrTheme.textPrimary)
                     }
-                    .padding(.vertical, 6)
-                    if entry.prayer != .isha {
-                        Divider().overlay(FajrTheme.border)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+
+                    if index < appState.todaySchedule.entries.count - 1 {
+                        FajrHairline(leadingInset: 52)
                     }
                 }
             }
-            .padding(16)
-            .fajrCard(elevated: true)
+            .fajrGroup()
 
-            // Instant 5-Second Test Preview
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: "bolt.shield.fill")
-                        .foregroundStyle(FajrTheme.emerald)
-                    Text("Verify Silent-Mode Wake Now")
-                        .font(.headline)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                }
-                Text("Run a 5-second AlarmKit test and preview your Wake Mission before tomorrow's Fajr.")
-                    .font(.caption)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Test your alarm")
+                    .font(.headline)
+                    .foregroundStyle(FajrTheme.textPrimary)
+                Text("Run a quick 5-second test now so you know how it sounds in Silent Mode.")
+                    .font(.footnote)
                     .foregroundStyle(FajrTheme.textSecondary)
 
                 Button {
@@ -444,17 +435,19 @@ public struct OnboardingView: View {
                     }
                 } label: {
                     if let remaining = appState.alarmService.testAlarmCountdownRemaining {
-                        Label("Ringing in \(remaining)s...", systemImage: "timer")
+                        Label("Ringing in \(remaining)s...", systemImage: "bell")
                     } else {
-                        Label("Test Alarm in 5 Seconds", systemImage: "play.fill")
+                        Label("Test Alarm (5s)", systemImage: "bell")
                     }
                 }
                 .buttonStyle(FajrSecondaryButtonStyle())
             }
             .padding(16)
-            .fajrCard(accentBorder: FajrTheme.emerald.opacity(0.35))
+            .fajrGroup()
         }
     }
+
+    // MARK: - Footer
 
     private var footerControls: some View {
         VStack(spacing: 10) {
@@ -468,7 +461,7 @@ public struct OnboardingView: View {
                         }
                         appState.preferences.wakeGoalDescription = selectedGoal
                     }
-                    withAnimation(.spring(duration: 0.3)) {
+                    withAnimation(.easeOut(duration: 0.22)) {
                         currentStep += 1
                     }
                 } label: {
@@ -479,27 +472,27 @@ public struct OnboardingView: View {
                 Button {
                     finishOnboarding(openPaywall: false)
                 } label: {
-                    Text("Enter FajrClub Free")
+                    Text("Get Started")
                 }
                 .buttonStyle(FajrPrimaryButtonStyle())
 
                 Button {
                     finishOnboarding(openPaywall: true)
                 } label: {
-                    Text("Explore Pro 7-Day Free Trial")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(FajrTheme.horizonGold)
+                    Text("Try Pro Free for 7 Days")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.accent)
                 }
                 .padding(.top, 2)
             }
 
             if currentStep > 0 {
                 Button("Back") {
-                    withAnimation(.spring(duration: 0.25)) {
+                    withAnimation(.easeOut(duration: 0.2)) {
                         currentStep -= 1
                     }
                 }
-                .font(.footnote.weight(.semibold))
+                .font(.footnote)
                 .foregroundStyle(FajrTheme.textSecondary)
             }
         }
@@ -519,7 +512,7 @@ public struct OnboardingView: View {
             await appState.syncNotifications()
             appState.syncFocusShield()
             if openPaywall {
-                appState.presentPaywall(headline: "Start your 7-day Ramadan Pro trial")
+                appState.presentPaywall(headline: "Start your 7-day free trial.")
             }
         }
     }
