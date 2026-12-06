@@ -27,39 +27,47 @@ public struct ClubView: View {
             FajrDawnCanvas()
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    joinClubCard
+                VStack(alignment: .leading, spacing: 22) {
+                    joinClubSection
+
                     if appState.clubService.joinedClubs.isEmpty {
-                        emptyClubCard
+                        emptyClubState
                     } else {
                         ForEach(appState.clubService.joinedClubs) { club in
-                            clubCard(club)
+                            clubSection(club)
                         }
                     }
-                    msaIftarBanner
+
+                    Text("MSA partner codes share 20% of net Pro proceeds with your chapter's Ramadan Iftar fund.")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 8)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
             }
             .refreshable {
                 await appState.clubService.loadJoinedClubs()
             }
         }
-        .navigationTitle("5 AM Clubs")
+        .navigationTitle("Clubs")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     HapticEngine.light()
                     if !appState.subscriptionService.isPro {
-                        appState.presentPaywall(headline: "Create & lead unlimited MSA & friend clubs")
+                        appState.presentPaywall(headline: "Create private Fajr clubs for friends or your MSA.")
                     } else {
                         showCreateSheet = true
                     }
                 } label: {
-                    Label("Create Club", systemImage: "plus.circle.fill")
-                        .font(.subheadline.weight(.bold))
+                    Image(systemName: "plus")
                 }
+                .accessibilityLabel("Create Club")
             }
         }
         .sheet(isPresented: $showCreateSheet) {
@@ -82,106 +90,92 @@ public struct ClubView: View {
                 clubPendingLeave = nil
             }
         } message: {
-            Text("Your check-ins and membership for this club will be removed. You can rejoin anytime using its 6-character code.")
+            Text("Your check-ins and membership for this club will be removed. You can rejoin anytime with its invite code.")
         }
     }
 
-    private var joinClubCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("JOIN AN MSA OR FRIEND CLUB")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-                Spacer()
-                Text(appState.clubService.backendLabel)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(FajrTheme.emerald)
-            }
+    // MARK: - Join by Code
 
-            HStack(spacing: 10) {
-                TextField("6-char code (e.g. UNCMSA)", text: $joinCodeInput)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .font(.system(.body, design: .monospaced, weight: .bold))
-                    .padding(12)
-                    .background(FajrTheme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .foregroundStyle(FajrTheme.textPrimary)
+    private var joinClubSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FajrSectionTitle("Join with a code")
 
-                Button("Join") {
-                    Task { await submitJoin(code: joinCodeInput) }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    TextField("6-character code", text: $joinCodeInput)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(FajrType.code)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 11)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(FajrTheme.surfaceElevated)
+                        )
+                        .foregroundStyle(FajrTheme.textPrimary)
+
+                    Button("Join") {
+                        Task { await submitJoin(code: joinCodeInput) }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FajrTheme.onAccent)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(FajrTheme.accent)
+                    )
+                    .disabled(joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
                 }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(FajrTheme.obsidian)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(FajrTheme.horizonGold)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
 
-            HStack(spacing: 8) {
-                Text("Quick try:")
-                    .font(.caption2)
-                    .foregroundStyle(FajrTheme.textMuted)
-                quickCodeChip("UNCMSA")
-                quickCodeChip("DEMO27")
+                if let feedbackMessage {
+                    Text(feedbackMessage)
+                        .font(.footnote)
+                        .foregroundStyle(feedbackIsError ? FajrTheme.destructive : FajrTheme.sage)
+                }
             }
-
-            if let feedbackMessage {
-                Text(feedbackMessage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(feedbackIsError ? FajrTheme.coralWarning : FajrTheme.emerald)
-            }
+            .padding(14)
+            .fajrGroup()
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private func quickCodeChip(_ code: String) -> some View {
-        Button(code) {
-            joinCodeInput = code
-            Task { await submitJoin(code: code) }
-        }
-        .font(.system(.caption2, design: .monospaced, weight: .bold))
-        .foregroundStyle(FajrTheme.horizonGold)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(FajrTheme.horizonGold.opacity(0.14))
-        .clipShape(Capsule())
-    }
+    // MARK: - Club Section with Horizontal Dawn Pulse Strip
 
-    private func clubCard(_ club: FajrClubGroup) -> some View {
+    private func clubSection(_ club: FajrClubGroup) -> some View {
         let awakeCount = club.awakeCount(todayISO: todayISO)
         let total = max(1, club.members.count)
         let progress = Double(awakeCount) / Double(total)
         let currentUserCheckedIn = club.members.first(where: \.isCurrentUser)?.isAwakeToday(todayISO: todayISO) ?? false
+        let sortedMembers = club.sortedLeaderboard
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: 16) {
+            // Header
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(club.name)
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(FajrType.editorialTitle)
                         .foregroundStyle(FajrTheme.textPrimary)
-                    Text(club.campusOrMasjid)
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    if !club.campusOrMasjid.isEmpty {
+                        Text(club.campusOrMasjid)
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
                 }
+
                 Spacer()
-                HStack(spacing: 6) {
+
+                HStack(spacing: 12) {
                     Button {
                         copyClubCode(club.code)
                     } label: {
                         HStack(spacing: 4) {
                             Text(copiedCode == club.code ? "Copied" : club.code)
+                                .font(.footnote.weight(.medium).monospaced())
                             Image(systemName: copiedCode == club.code ? "checkmark" : "doc.on.doc")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.caption)
                         }
-                        .font(.system(.caption, design: .monospaced, weight: .heavy))
-                        .foregroundStyle(FajrTheme.obsidian)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(copiedCode == club.code ? FajrTheme.emerald : FajrTheme.horizonGold)
-                        .clipShape(Capsule())
+                        .foregroundStyle(copiedCode == club.code ? FajrTheme.sage : FajrTheme.textSecondary)
                     }
                     .buttonStyle(.plain)
 
@@ -189,7 +183,12 @@ public struct ClubView: View {
                         Button {
                             copyClubCode(club.code)
                         } label: {
-                            Label("Copy Invite Code (\(club.code))", systemImage: "doc.on.doc")
+                            Label("Copy Code (\(club.code))", systemImage: "doc.on.doc")
+                        }
+                        ShareLink(
+                            item: "Join my FajrClub circle (\(club.name)) with code \(club.code). \(AppConstants.Legal.websiteURL.absoluteString)"
+                        ) {
+                            Label("Share Invite", systemImage: "square.and.arrow.up")
                         }
                         Button(role: .destructive) {
                             clubPendingLeave = club
@@ -197,179 +196,172 @@ public struct ClubView: View {
                             Label("Leave Club", systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
+                        Image(systemName: "ellipsis")
+                            .font(.body)
                             .foregroundStyle(FajrTheme.textSecondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
                     }
                 }
             }
 
-            // Daily Awake Pulse
-            VStack(alignment: .leading, spacing: 6) {
+            // Horizontal Dawn Pulse Strip (Anti-Feed Brotherhood Check-In)
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("\(awakeCount)/\(club.members.count) awake for Fajr today")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(FajrTheme.emerald)
+                    Text("\(awakeCount) of \(club.members.count) awake today")
+                        .font(.footnote.weight(.medium).monospacedDigit())
+                        .foregroundStyle(awakeCount > 0 ? FajrTheme.sage : FajrTheme.textSecondary)
                     Spacer()
                     Text("\(Int((progress * 100).rounded()))%")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FajrTheme.textSecondary)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textTertiary)
                 }
-                ProgressView(value: progress)
-                    .tint(FajrTheme.emerald)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(sortedMembers) { member in
+                            let awake = member.isAwakeToday(todayISO: todayISO)
+                            VStack(spacing: 5) {
+                                ZStack {
+                                    Circle()
+                                        .fill(awake ? FajrTheme.sage.opacity(0.14) : FajrTheme.surfaceElevated)
+                                        .frame(width: 40, height: 40)
+                                    Circle()
+                                        .stroke(awake ? FajrTheme.sage : FajrTheme.separator, lineWidth: awake ? 1.75 : 0.75)
+                                        .frame(width: 40, height: 40)
+                                    Text(initials(for: member.displayName))
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(awake ? FajrTheme.sage : FajrTheme.textSecondary)
+                                }
+                                Text(firstWord(member.displayName))
+                                    .font(.caption2)
+                                    .foregroundStyle(awake ? FajrTheme.textPrimary : FajrTheme.textTertiary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: 48)
+                            }
+                        }
+                    }
+                }
             }
 
-            // 1-Tap Check-In + Share Invite
+            // Primary Check-In Action
             HStack(spacing: 10) {
                 Button {
                     Task { await checkInToClub(club) }
                 } label: {
-                    Label(
-                        currentUserCheckedIn ? "Checked In Today" : "I'm Awake for Fajr",
-                        systemImage: currentUserCheckedIn ? "checkmark.seal.fill" : "sunrise.fill"
-                    )
+                    Text(currentUserCheckedIn ? "Checked In for Fajr" : "Check In for Fajr")
                 }
                 .buttonStyle(
                     FajrPrimaryButtonStyle(
-                        fill: currentUserCheckedIn ? FajrTheme.emeraldGradient : FajrTheme.goldGradient,
-                        foreground: FajrTheme.obsidian
+                        tint: currentUserCheckedIn ? FajrTheme.sage.opacity(0.16) : FajrTheme.accent,
+                        foreground: currentUserCheckedIn ? FajrTheme.sage : FajrTheme.onAccent
                     )
                 )
                 .disabled(currentUserCheckedIn)
 
                 ShareLink(
-                    item: "Join my 5 AM FajrClub (\(club.name)) with code \(club.code)! Download FajrClub: \(AppConstants.Legal.websiteURL.absoluteString)"
+                    item: "Join my FajrClub circle (\(club.name)) with code \(club.code). \(AppConstants.Legal.websiteURL.absoluteString)"
                 ) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.headline)
+                        .font(.body)
                         .foregroundStyle(FajrTheme.textPrimary)
                         .frame(width: 48, height: 48)
-                        .background(FajrTheme.surfaceElevated)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(
+                        .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(FajrTheme.borderStrong, lineWidth: 1)
+                                .fill(FajrTheme.surfaceElevated)
                         )
                 }
             }
 
-            Divider().overlay(FajrTheme.border)
+            FajrHairline()
 
-            // Streak Leaderboard (No open chat — zero UGC noise)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("STREAK LEADERBOARD")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-
-                ForEach(Array(club.sortedLeaderboard.enumerated()), id: \.element.id) { index, member in
+            // Quiet Member Streaks
+            VStack(spacing: 0) {
+                ForEach(Array(sortedMembers.enumerated()), id: \.element.id) { index, member in
+                    let awake = member.isAwakeToday(todayISO: todayISO)
                     HStack(spacing: 10) {
-                        Text("#\(index + 1)")
-                            .font(.system(.caption, design: .monospaced, weight: .bold))
-                            .foregroundStyle(index == 0 ? FajrTheme.horizonGold : FajrTheme.textMuted)
-                            .frame(width: 26, alignment: .leading)
-
-                        Text(member.displayName + (member.isCurrentUser ? " (You)" : ""))
-                            .font(.subheadline.weight(member.isCurrentUser ? .bold : .medium))
+                        Text(member.displayName)
+                            .font(.subheadline.weight(member.isCurrentUser ? .semibold : .regular))
                             .foregroundStyle(FajrTheme.textPrimary)
+
+                        if member.isCurrentUser {
+                            Text("You")
+                                .font(.caption)
+                                .foregroundStyle(FajrTheme.textTertiary)
+                        }
 
                         Spacer()
 
-                        if member.isAwakeToday(todayISO: todayISO) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(FajrTheme.emerald)
+                        if awake {
+                            Image(systemName: "checkmark")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(FajrTheme.sage)
                         }
 
-                        Label("\(member.currentStreak)d", systemImage: "flame.fill")
-                            .font(.system(.caption, design: .monospaced, weight: .bold))
-                            .foregroundStyle(FajrTheme.horizonGold)
+                        Text("\(member.currentStreak)d")
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .foregroundStyle(FajrTheme.accent)
+                            .frame(minWidth: 32, alignment: .trailing)
                     }
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 9)
+
+                    if index < sortedMembers.count - 1 {
+                        FajrHairline()
+                    }
                 }
             }
         }
         .padding(18)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.28))
+        .fajrGroup()
     }
 
-    private var emptyClubCard: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "person.3.sequence.fill")
-                .font(.largeTitle)
-                .foregroundStyle(FajrTheme.horizonGold)
-            Text("No 5 AM Club Joined Yet")
+    private var emptyClubState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "person.2")
+                .font(.title)
+                .foregroundStyle(FajrTheme.textTertiary)
+            Text("No Clubs Yet")
                 .font(.headline)
                 .foregroundStyle(FajrTheme.textPrimary)
-            Text("Enter a 6-character code like UNCMSA or DEMO27 above, or create a private circle for your dorm, masjid, or family.")
-                .font(.caption)
+            Text("Enter a 6-character invite code above, or tap + to start a private circle for friends, family, or your MSA.")
+                .font(.footnote)
                 .foregroundStyle(FajrTheme.textSecondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(24)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
-        .fajrCard()
-    }
-
-    private var msaIftarBanner: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: "heart.circle.fill")
-                    .foregroundStyle(FajrTheme.emerald)
-                Text("20% Ramadan Iftar Fund Share")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(FajrTheme.textPrimary)
-            }
-            Text("University MSA chapters receive a dedicated partner code that attributes FajrClub Pro subscriptions and donates 20% of net proceeds directly to their Ramadan Iftar fund.")
-                .font(.caption)
-                .foregroundStyle(FajrTheme.textSecondary)
-        }
-        .padding(16)
-        .fajrCard(accentBorder: FajrTheme.emerald.opacity(0.3))
+        .fajrGroup()
     }
 
     private var createClubSheet: some View {
         NavigationStack {
-            ZStack {
-                FajrDawnCanvas()
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("CLUB NAME")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(FajrTheme.textMuted)
-                        TextField("e.g. UNC Chapel Hill 5 AM", text: $newClubName)
-                            .padding(14)
-                            .background(FajrTheme.surfaceElevated)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                    }
+            Form {
+                Section {
+                    TextField("Club Name", text: $newClubName)
+                        .listRowBackground(FajrTheme.surface)
+                    TextField("Campus or Masjid (Optional)", text: $newClubCampus)
+                        .listRowBackground(FajrTheme.surface)
+                } footer: {
+                    Text("Creates a private 6-character invite code for daily Fajr check-ins. No chat feed or clutter.")
+                }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("CAMPUS OR MASJID (OPTIONAL)")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(FajrTheme.textMuted)
-                        TextField("e.g. UNC MSA / MCC Charlotte", text: $newClubCampus)
-                            .padding(14)
-                            .background(FajrTheme.surfaceElevated)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                    }
-
-                    Text("Generates an instant 6-character uppercase invite code. Zero open chat feeds — pure daily Fajr streak accountability.")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
-
+                Section {
                     Button {
                         Task { await createClub() }
                     } label: {
-                        Text("Create 5 AM Club")
+                        Text("Create Club")
+                            .frame(maxWidth: .infinity)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(FajrTheme.accent)
                     }
-                    .buttonStyle(FajrPrimaryButtonStyle())
-
-                    Spacer()
+                    .disabled(newClubName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .listRowBackground(FajrTheme.surface)
                 }
-                .padding(20)
             }
-            .navigationTitle("New Streak Club")
+            .scrollContentBackground(.hidden)
+            .background(FajrDawnCanvas())
+            .navigationTitle("New Club")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -377,14 +369,25 @@ public struct ClubView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+    }
+
+    // MARK: - Helpers
+
+    private func initials(for name: String) -> String {
+        let parts = name.split(separator: " ").prefix(2)
+        let chars = parts.compactMap { $0.first }.map { String($0).uppercased() }
+        return chars.isEmpty ? "?" : chars.joined()
+    }
+
+    private func firstWord(_ name: String) -> String {
+        String(name.split(separator: " ").first ?? Substring(name))
     }
 
     private func submitJoin(code: String) async {
         let normalized = ClubCodeValidator.normalize(code)
         let alreadyMember = appState.clubService.joinedClubs.contains { $0.code == normalized }
         if !alreadyMember && !appState.subscriptionService.isPro && !appState.clubService.joinedClubs.isEmpty {
-            appState.presentPaywall(headline: "Join & lead unlimited MSA & friend clubs")
+            appState.presentPaywall(headline: "Join and lead unlimited Fajr clubs.")
             return
         }
         do {
@@ -393,7 +396,7 @@ public struct ClubView: View {
                 displayName: appState.preferences.displayName
             )
             feedbackIsError = false
-            feedbackMessage = "Joined \(joined.name) (\(joined.code))!"
+            feedbackMessage = "Joined \(joined.name)."
             joinCodeInput = ""
             HapticEngine.success()
         } catch {
@@ -414,7 +417,7 @@ public struct ClubView: View {
             newClubCampus = ""
             showCreateSheet = false
             feedbackIsError = false
-            feedbackMessage = "Created \(created.name) — invite code \(created.code)"
+            feedbackMessage = "Created \(created.name) (\(created.code))."
             HapticEngine.success()
         } catch {
             feedbackIsError = true
@@ -427,7 +430,6 @@ public struct ClubView: View {
         HapticEngine.success()
         do {
             try await appState.clubService.recordFajrCheckIn(clubID: club.id, localDateISO: todayISO)
-            // Mirror check-in into local SwiftData prayer log
             let log: DailyPrayerLog
             if let existing = logs.first(where: { $0.dateISO == todayISO }) {
                 log = existing
