@@ -13,6 +13,7 @@ public struct QiblaView: View {
 
     @State private var selectedMode: Mode = .compass
     @State private var editingDayDate: Date?
+    @State private var showRecordShareSheet = false
 
     public init() {}
 
@@ -59,6 +60,9 @@ public struct QiblaView: View {
             if let date = editingDayDate {
                 dayLogEditorSheet(for: date)
             }
+        }
+        .sheet(isPresented: $showRecordShareSheet) {
+            recordShareSheet
         }
     }
 
@@ -298,36 +302,82 @@ public struct QiblaView: View {
             .padding(.vertical, 16)
             .fajrGroup()
 
-            // Today's Fast Toggle Row
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Fasting Today")
-                        .font(.body)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Text("Log Ramadan or Sunnah fasts")
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
-                }
-                Spacer()
-                Button {
-                    toggleFastedToday()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: todayLog?.fastedToday == true ? "checkmark.circle.fill" : "circle")
+            // Today's Fast + Discreet Excused Mode Group
+            VStack(spacing: 0) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Fasting Today")
                             .font(.body)
-                        Text(todayLog?.fastedToday == true ? "Logged" : "Log Fast")
-                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text("Log Ramadan or Sunnah fasts")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
                     }
-                    .foregroundStyle(todayLog?.fastedToday == true ? FajrTheme.sage : FajrTheme.accent)
+                    Spacer()
+                    Button {
+                        toggleFastedToday()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: todayLog?.fastedToday == true ? "checkmark.circle.fill" : "circle")
+                                .font(.body)
+                            Text(todayLog?.fastedToday == true ? "Logged" : "Log Fast")
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .foregroundStyle(todayLog?.fastedToday == true ? FajrTheme.sage : FajrTheme.accent)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .padding(16)
+
+                FajrHairline(leadingInset: 16)
+
+                Toggle(isOn: Binding(
+                    get: { appState.preferences.excusedModeEnabled },
+                    set: { newValue in
+                        HapticEngine.selection()
+                        appState.preferences.excusedModeEnabled = newValue
+                        if newValue {
+                            setExcused(date: .now, iso: todayISO, value: true)
+                        }
+                        appState.syncFocusShield()
+                        Task {
+                            await appState.syncAlarms()
+                            await appState.syncNotifications()
+                        }
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Excused Mode")
+                            .font(.body)
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text("Pause streaks for menstruation, travel, or illness")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
+                .tint(FajrTheme.shieldSlate)
+                .padding(16)
             }
-            .padding(16)
             .fajrGroup()
 
             // Real Calendar 30-Day Grid
             VStack(alignment: .leading, spacing: 10) {
-                FajrSectionTitle("Last 30 Days", trailing: "Tap a day to edit")
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Last 30 Days")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.textSecondary)
+                    Spacer()
+                    Button {
+                        HapticEngine.light()
+                        showRecordShareSheet = true
+                    } label: {
+                        Label("Share Card", systemImage: "square.and.arrow.up")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 4)
 
                 VStack(alignment: .leading, spacing: 14) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
@@ -336,6 +386,7 @@ public struct QiblaView: View {
                             let log = map[iso]
                             let fajr = log?.fajrCompleted ?? false
                             let fasted = log?.fastedToday ?? false
+                            let excused = log?.isExcused ?? false
                             let isToday = iso == todayISO
                             let dayNum = Calendar.current.component(.day, from: date)
 
@@ -346,7 +397,9 @@ public struct QiblaView: View {
                                 VStack(spacing: 4) {
                                     Text("\(dayNum)")
                                         .font(.footnote.weight(isToday || fajr ? .semibold : .regular).monospacedDigit())
-                                        .foregroundStyle(fajr ? FajrTheme.onAccent : FajrTheme.textPrimary)
+                                        .foregroundStyle(
+                                            fajr ? FajrTheme.onAccent : (excused ? FajrTheme.shieldSlate : FajrTheme.textPrimary)
+                                        )
                                     Circle()
                                         .fill(fasted ? (fajr ? FajrTheme.onAccent : FajrTheme.sage) : Color.clear)
                                         .frame(width: 4, height: 4)
@@ -355,15 +408,24 @@ public struct QiblaView: View {
                                 .frame(height: 44)
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(fajr ? FajrTheme.accent : FajrTheme.surfaceElevated)
+                                        .fill(
+                                            fajr
+                                                ? FajrTheme.accent
+                                                : (excused ? FajrTheme.shieldSlate.opacity(0.18) : FajrTheme.surfaceElevated)
+                                        )
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(isToday && !fajr ? FajrTheme.accent : Color.clear, lineWidth: 1.25)
+                                        .stroke(
+                                            isToday && !fajr
+                                                ? FajrTheme.accent
+                                                : (excused && !fajr ? FajrTheme.shieldSlate.opacity(0.45) : Color.clear),
+                                            lineWidth: 1.25
+                                        )
                                 )
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(date.formatted(.dateTime.month(.abbreviated).day())), \(fajr ? "Fajr prayed" : "Fajr not logged")\(fasted ? ", fasted" : "")")
+                            .accessibilityLabel("\(date.formatted(.dateTime.month(.abbreviated).day())), \(fajr ? "Fajr prayed" : (excused ? "Excused" : "Fajr not logged"))\(fasted ? ", fasted" : "")")
                         }
                     }
 
@@ -372,7 +434,7 @@ public struct QiblaView: View {
                             Circle()
                                 .fill(FajrTheme.accent)
                                 .frame(width: 8, height: 8)
-                            Text("Fajr prayed")
+                            Text("Fajr")
                                 .font(.caption)
                                 .foregroundStyle(FajrTheme.textSecondary)
                         }
@@ -381,6 +443,14 @@ public struct QiblaView: View {
                                 .fill(FajrTheme.sage)
                                 .frame(width: 6, height: 6)
                             Text("Fasted")
+                                .font(.caption)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(FajrTheme.shieldSlate.opacity(0.65))
+                                .frame(width: 8, height: 8)
+                            Text("Excused")
                                 .font(.caption)
                                 .foregroundStyle(FajrTheme.textSecondary)
                         }
@@ -430,7 +500,7 @@ public struct QiblaView: View {
                     }
                 }
 
-                Section("Fasting") {
+                Section("Fasting & Status") {
                     Button {
                         toggleFast(date: date, iso: iso)
                     } label: {
@@ -439,6 +509,25 @@ public struct QiblaView: View {
                                 .foregroundStyle((log?.fastedToday == true) ? FajrTheme.sage : FajrTheme.textTertiary)
                             Text("Fasted on this day")
                                 .foregroundStyle(FajrTheme.textPrimary)
+                            Spacer()
+                        }
+                    }
+                    .listRowBackground(FajrTheme.surface)
+
+                    Button {
+                        let next = !(log?.isExcused ?? false)
+                        setExcused(date: date, iso: iso, value: next)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: (log?.isExcused == true) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle((log?.isExcused == true) ? FajrTheme.shieldSlate : FajrTheme.textTertiary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Excused day")
+                                    .foregroundStyle(FajrTheme.textPrimary)
+                                Text("Preserves your Fajr streak without counting missed days")
+                                    .font(.caption)
+                                    .foregroundStyle(FajrTheme.textSecondary)
+                            }
                             Spacer()
                         }
                     }
@@ -470,6 +559,37 @@ public struct QiblaView: View {
         log.fastedToday.toggle()
         log.updatedAt = .now
         try? modelContext.save()
+    }
+
+    private func setExcused(date: Date, iso: String, value: Bool) {
+        HapticEngine.selection()
+        let log = fetchOrCreateLog(date: date, iso: iso)
+        log.isExcused = value
+        log.updatedAt = .now
+        try? modelContext.save()
+    }
+
+    private var recordShareSheet: some View {
+        let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
+        let days = last30Days()
+        let statuses: [DayCellStatus] = days.map { date in
+            let log = map[SharedAlarmStateStore.isoDayString(for: date)]
+            if log?.fajrCompleted == true { return .fajr }
+            if log?.isExcused == true { return .excused }
+            return .empty
+        }
+        let streak = StreakCalculator.currentFajrStreak(
+            logsByISO: map,
+            allowWeeklyFreeze: appState.streakFreezeActive
+        )
+        let fajrCount = statuses.filter { $0 == .fajr }.count
+        return RecordShareCardSheet(
+            displayName: appState.preferences.displayName,
+            fajrCount30: fajrCount,
+            currentStreak: streak,
+            dayStatuses: statuses,
+            hijriDate: IslamicCalendarHelper.hijriDateString(for: .now, dayOffset: appState.preferences.hijriDayOffset)
+        )
     }
 
     private func fetchOrCreateLog(date: Date, iso: String) -> DailyPrayerLog {
@@ -517,5 +637,131 @@ public struct QiblaView: View {
                           "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
         let idx = Int((degrees + 11.25) / 22.5) % 16
         return directions[idx]
+    }
+}
+
+private enum DayCellStatus: Hashable {
+    case fajr
+    case excused
+    case empty
+}
+
+private struct RecordShareCardSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let displayName: String
+    let fajrCount30: Int
+    let currentStreak: Int
+    let dayStatuses: [DayCellStatus]
+    let hijriDate: String
+
+    @State private var hideName = true
+
+    private var cardView: some View {
+        let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
+        let surface = Color(red: 0.098, green: 0.098, blue: 0.112)
+        let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+        let slate = Color(red: 0.537, green: 0.651, blue: 0.780)
+        let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+        let secondary = Color(red: 0.647, green: 0.631, blue: 0.604)
+
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                Text("FajrClub")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(copper)
+                Spacer()
+                Text(hijriDate)
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hideName || displayName.isEmpty ? "30-Day Fajr Record" : "\(displayName)'s Fajr Record")
+                    .font(.system(.title2, design: .serif, weight: .semibold))
+                    .foregroundStyle(ink)
+                Text("\(fajrCount30) of 30 mornings · \(currentStreak)d streak")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(secondary)
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 6), spacing: 7) {
+                ForEach(Array(dayStatuses.enumerated()), id: \.offset) { _, status in
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            status == .fajr
+                                ? copper
+                                : (status == .excused ? slate.opacity(0.35) : surface)
+                        )
+                        .frame(height: 30)
+                }
+            }
+
+            HStack {
+                Text("May Allah accept every morning.")
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+                Spacer()
+                Text("fajrclub.app")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(copper)
+            }
+        }
+        .padding(24)
+        .frame(width: 340)
+        .background(canvas)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
+        )
+    }
+
+    @MainActor
+    private var renderedImage: UIImage {
+        let renderer = ImageRenderer(content: cardView)
+        renderer.scale = 3.0
+        return renderer.uiImage ?? UIImage()
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                cardView
+                    .padding(.top, 8)
+
+                Toggle(isOn: $hideName) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hide My Name")
+                            .font(.body)
+                        Text("Share anonymously to keep worship private")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
+                .tint(FajrTheme.accent)
+                .padding(16)
+                .fajrGroup()
+
+                ShareLink(
+                    item: Image(uiImage: renderedImage),
+                    preview: SharePreview("30-Day Fajr Record", image: Image(uiImage: renderedImage))
+                ) {
+                    Label("Share Image Card", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(FajrPrimaryButtonStyle())
+
+                Spacer()
+            }
+            .padding(20)
+            .background(FajrDawnCanvas())
+            .navigationTitle("Share Record")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
