@@ -98,7 +98,9 @@ public struct FajrClubApp: App {
             focusShield.syncSchedules(
                 todaySchedule: computed.today,
                 tomorrowSchedule: computed.tomorrow,
-                isPro: isPro
+                isPro: isPro,
+                excusedPaused: prefs.excusedModeEnabled && prefs.pauseShieldWhenExcused,
+                fajrOffsetMinutes: prefs.fajrAlarmOffsetMinutes
             )
             task.setTaskCompleted(success: true)
         }

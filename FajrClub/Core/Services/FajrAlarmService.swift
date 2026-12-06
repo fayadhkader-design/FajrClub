@@ -267,6 +267,15 @@ public final class FajrAlarmService {
         SharedAlarmStateStore.isFailsafeEnabled = effectiveFailsafe
         lastErrorMessage = nil
 
+        if preferences.excusedModeEnabled && preferences.pauseAlarmsWhenExcused {
+            cancelTrackedAlarms()
+            nextArmedFajrTime = nil
+            nextArmedSuhoorTime = nil
+            nextArmedTahajjudTime = nil
+            lastSyncDescription = "Alarms paused during Excused Mode"
+            return
+        }
+
         let anyEnabled = preferences.fajrAlarmEnabled
             || effectiveSuhoor
             || effectiveTahajjud

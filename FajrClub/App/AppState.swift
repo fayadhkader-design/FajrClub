@@ -144,11 +144,12 @@ public final class AppState {
         )
     }
 
-    public func syncNotifications() async {
+    public func syncNotifications(fajrCompletedToday: Bool = false) async {
         await notificationService.syncPrayerReminders(
             engine: engine,
             location: locationService.activeLocation,
-            preferences: preferences
+            preferences: preferences,
+            fajrCompletedToday: fajrCompletedToday
         )
     }
 
@@ -156,7 +157,9 @@ public final class AppState {
         focusShieldService.syncSchedules(
             todaySchedule: todaySchedule,
             tomorrowSchedule: tomorrowSchedule,
-            isPro: subscriptionService.isPro
+            isPro: subscriptionService.isPro,
+            excusedPaused: preferences.excusedModeEnabled && preferences.pauseShieldWhenExcused,
+            fajrOffsetMinutes: preferences.fajrAlarmOffsetMinutes
         )
     }
 
@@ -247,6 +250,7 @@ public final class AppState {
 
     public func completeWakeMission(modelContext: ModelContext) async {
         alarmService.completeWakeMissionAndCancelFailsafe()
+        notificationService.cancelTodaysFajrLastCall()
         focusShieldService.liftAfterPrayerCheckInIfAllowed()
 
         let todayISO = SharedAlarmStateStore.isoDayString()

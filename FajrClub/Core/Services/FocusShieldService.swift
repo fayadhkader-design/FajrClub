@@ -92,10 +92,19 @@ public final class FocusShieldService {
     public func syncSchedules(
         todaySchedule: PrayerSchedule,
         tomorrowSchedule: PrayerSchedule,
-        isPro: Bool
+        isPro: Bool,
+        excusedPaused: Bool = false,
+        fajrOffsetMinutes: Int = 0
     ) {
         FocusShieldStateStore.cachedIsPro = isPro
         stopAllMonitoring()
+
+        if excusedPaused {
+            FocusShieldStateStore.clearShield()
+            refreshState()
+            statusMessage = "Paused during Excused Mode."
+            return
+        }
 
         guard isAuthorized else {
             activeScheduleCount = 0
@@ -111,7 +120,17 @@ public final class FocusShieldService {
         var registered = 0
 
         if config.bedtimeShieldEnabled {
-            let start = DateComponents(hour: config.bedtimeHour, minute: config.bedtimeMinute)
+            let start: DateComponents
+            if config.syncBedtimeToFajr && isPro {
+                let fajrAlarm = tomorrowSchedule.fajr.addingTimeInterval(Double(fajrOffsetMinutes) * 60)
+                let dynamicBedtime = FajrBedtimeCalculator.bedtime(
+                    forFajrAlarm: fajrAlarm,
+                    cycles: config.sleepCycleTarget
+                )
+                start = calendar.dateComponents([.hour, .minute], from: dynamicBedtime)
+            } else {
+                start = DateComponents(hour: config.bedtimeHour, minute: config.bedtimeMinute)
+            }
             let fajrComps = calendar.dateComponents([.hour, .minute], from: tomorrowSchedule.fajr)
             let schedule = DeviceActivitySchedule(
                 intervalStart: start,
@@ -122,7 +141,7 @@ public final class FocusShieldService {
                 try activityCenter.startMonitoring(.bedtimePreFajr, during: schedule)
                 registered += 1
             } catch {
-                statusMessage = "Could not arm Pre-Fajr Bedtime Shield: \(error.localizedDescription)"
+                statusMessage = "Could not schedule Pre-Fajr Bedtime Shield: \(error.localizedDescription)"
             }
         }
 
@@ -212,7 +231,7 @@ public final class FocusShieldService {
 
         FocusShieldStateStore.clearShield()
         refreshState()
-        statusMessage = "Focus Shield lifted — may Allah accept your Salah."
+        statusMessage = "Focus Shield lifted."
         HapticEngine.success()
         return true
     }
