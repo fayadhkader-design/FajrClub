@@ -41,6 +41,7 @@ public final class AppState {
     public var showWakeMissionSheet: Bool = false
     public var showFocusShieldSheet: Bool = false
     public var activeMissionType: WakeMissionType = .tapAwake
+    public private(set) var lastKnownFajrStreak: Int = 0
 
     public private(set) var todaySchedule: PrayerSchedule
     public private(set) var tomorrowSchedule: PrayerSchedule
@@ -80,6 +81,17 @@ public final class AppState {
         }
         self.notificationService.onDeepLinkTapped = { [weak self] url in
             self?.handleDeepLink(url)
+        }
+        self.subscriptionService.onVerifiedProTransaction = { [weak self] productID, originalID, environment in
+            guard let self, let code = self.subscriptionService.appliedAffiliate?.code else { return }
+            Task {
+                await self.clubService.recordAffiliateAttribution(
+                    code: code,
+                    productID: productID,
+                    originalTransactionID: originalID,
+                    environment: environment
+                )
+            }
         }
     }
 
@@ -149,6 +161,7 @@ public final class AppState {
     }
 
     public func persistWidgetSnapshot(completedPrayersToday: [Prayer], fajrStreak: Int) {
+        lastKnownFajrStreak = fajrStreak
         let snapshot = SharedScheduleSnapshot(
             generatedAt: .now,
             schedule: todaySchedule,

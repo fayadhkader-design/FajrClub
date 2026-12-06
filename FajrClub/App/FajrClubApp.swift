@@ -38,6 +38,7 @@ public struct FajrClubApp: App {
                         Task {
                             await appState.syncAlarms()
                             await appState.syncNotifications()
+                            await appState.refreshLiveActivityIfRunning(fajrStreak: appState.lastKnownFajrStreak)
                         }
                     } else if newPhase == .background {
                         scheduleNextBackgroundRefresh()
