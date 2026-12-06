@@ -43,6 +43,7 @@ public enum SharedAlarmStateStore {
     private static let failsafeEnabledKey = "fajrclub.alarm.failsafeEnabled"
     private static let failsafeRetryCountKey = "fajrclub.alarm.failsafeRetryCount"
     private static let failsafeRetryDateISOKey = "fajrclub.alarm.failsafeRetryDateISO"
+    private static let selectedAlarmToneKey = "fajrclub.alarm.selectedTone"
 
     public static func isoDayString(for date: Date = .now) -> String {
         let formatter = DateFormatter()
@@ -62,6 +63,19 @@ public enum SharedAlarmStateStore {
         }
         set {
             AppConstants.sharedDefaults.set(newValue, forKey: failsafeEnabledKey)
+        }
+    }
+
+    public static var selectedAlarmTone: AlarmTone {
+        get {
+            guard let raw = AppConstants.sharedDefaults.string(forKey: selectedAlarmToneKey),
+                  let tone = AlarmTone(rawValue: raw) else {
+                return .dawnHorizon
+            }
+            return tone
+        }
+        set {
+            AppConstants.sharedDefaults.set(newValue.rawValue, forKey: selectedAlarmToneKey)
         }
     }
 

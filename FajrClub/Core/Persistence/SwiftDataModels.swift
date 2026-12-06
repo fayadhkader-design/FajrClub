@@ -264,5 +264,6 @@ public enum UserPreferencesStore {
             AppConstants.sharedDefaults.set(data, forKey: key)
         }
         SharedAlarmStateStore.isFailsafeEnabled = prefs.failsafeReRingEnabled
+        SharedAlarmStateStore.selectedAlarmTone = prefs.alarmTone
     }
 }

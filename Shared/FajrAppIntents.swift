@@ -1,3 +1,4 @@
+import ActivityKit
 import AlarmKit
 import AppIntents
 import Foundation
@@ -152,6 +153,17 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
             tintColor: Color(red: 0.898, green: 0.663, blue: 0.322)
         )
 
+        let failsafeSound: AlertConfiguration.AlertSound = {
+            if let filename = SharedAlarmStateStore.selectedAlarmTone.bundledResourceName,
+               Bundle.main.url(
+                   forResource: (filename as NSString).deletingPathExtension,
+                   withExtension: (filename as NSString).pathExtension
+               ) != nil {
+                return .named(filename)
+            }
+            return .default
+        }()
+
         let configuration = AlarmManager.AlarmConfiguration<FajrAlarmMetadata>.timer(
             duration: 30,
             attributes: attributes,
@@ -164,7 +176,7 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
                 alarmID: failsafeID.uuidString,
                 mission: mission
             ),
-            sound: .default
+            sound: failsafeSound
         )
 
         _ = try? await AlarmManager.shared.schedule(id: failsafeID, configuration: configuration)
