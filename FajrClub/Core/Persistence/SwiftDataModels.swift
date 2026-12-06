@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Local SwiftData model tracking daily 5-prayer completion, Ramadan fasting,
-/// and Wake Mission completion. Stored strictly on-device.
+/// Local SwiftData model tracking daily 5-prayer completion, fasting, Excused Mode,
+/// Friday Surah Al-Kahf, and Wake Mission completion. Stored strictly on-device.
 @Model
 public final class DailyPrayerLog {
     @Attribute(.unique) public var dateISO: String
@@ -14,6 +14,8 @@ public final class DailyPrayerLog {
     public var ishaCompleted: Bool
     public var fastedToday: Bool
     public var wakeMissionCompleted: Bool
+    public var isExcused: Bool = false
+    public var surahKahfCompleted: Bool = false
     public var updatedAt: Date
 
     public init(
@@ -25,7 +27,9 @@ public final class DailyPrayerLog {
         maghribCompleted: Bool = false,
         ishaCompleted: Bool = false,
         fastedToday: Bool = false,
-        wakeMissionCompleted: Bool = false
+        wakeMissionCompleted: Bool = false,
+        isExcused: Bool = false,
+        surahKahfCompleted: Bool = false
     ) {
         self.dateISO = dateISO
         self.date = date
@@ -36,6 +40,8 @@ public final class DailyPrayerLog {
         self.ishaCompleted = ishaCompleted
         self.fastedToday = fastedToday
         self.wakeMissionCompleted = wakeMissionCompleted
+        self.isExcused = isExcused
+        self.surahKahfCompleted = surahKahfCompleted
         self.updatedAt = .now
     }
 
@@ -70,10 +76,9 @@ public final class DailyPrayerLog {
 }
 
 /// Computes current & longest Fajr streaks from local SwiftData logs.
+/// Supports both Excused Mode (bridges days cleanly without incrementing or breaking)
+/// and Pro Weekly Freeze (forgives up to 1 single-day gap within the past 7 days).
 public enum StreakCalculator {
-    /// Computes the current Fajr streak. When `allowWeeklyFreeze` is `true` (FajrClub Pro),
-    /// up to 1 single-day missed Fajr gap within the past 7 days is automatically forgiven
-    /// so an exhausted morning never wipes out a month-long streak.
     public static func currentFajrStreak(
         logsByISO: [String: DailyPrayerLog],
         today: Date = .now,
@@ -89,23 +94,28 @@ public enum StreakCalculator {
             streak += 1
             cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
         } else {
-            // If Fajr hasn't been logged yet today, check yesterday to preserve active streak
+            // If Fajr hasn't been logged yet today (or today is excused), walk from yesterday
             cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
         }
 
         var daysWalked = 0
-        while true {
+        var safetyLimit = 0
+        while safetyLimit < 1500 {
+            safetyLimit += 1
             let iso = SharedAlarmStateStore.isoDayString(for: cursor)
             if logsByISO[iso]?.fajrCompleted == true {
                 streak += 1
                 daysWalked += 1
                 guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
                 cursor = prev
+            } else if logsByISO[iso]?.isExcused == true {
+                // Excused day bridges streak gracefully without incrementing or consuming a freeze
+                guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+                cursor = prev
             } else if freezesRemaining > 0 && daysWalked < 7 {
-                // Only spend the freeze if the day before this gap actually had Fajr logged
                 guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
                 let prevISO = SharedAlarmStateStore.isoDayString(for: prev)
-                if logsByISO[prevISO]?.fajrCompleted == true {
+                if logsByISO[prevISO]?.fajrCompleted == true || logsByISO[prevISO]?.isExcused == true {
                     freezesRemaining -= 1
                     daysWalked += 1
                     cursor = prev
@@ -120,30 +130,33 @@ public enum StreakCalculator {
     }
 
     public static func longestFajrStreak(logs: [DailyPrayerLog]) -> Int {
-        let completedDates = Set(logs.filter(\.fajrCompleted).map(\.dateISO)).sorted()
-        guard !completedDates.isEmpty else { return 0 }
+        let relevant = logs
+            .filter { $0.fajrCompleted || $0.isExcused }
+            .sorted { $0.dateISO < $1.dateISO }
+        guard !relevant.isEmpty else { return 0 }
 
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
 
-        var best = 1
-        var run = 1
-        var previousDate = formatter.date(from: completedDates[0])
+        var best = 0
+        var run = 0
+        var previousDate: Date?
 
-        for iso in completedDates.dropFirst() {
-            guard let currentDate = formatter.date(from: iso), let prev = previousDate else {
-                previousDate = formatter.date(from: iso)
-                run = 1
-                continue
+        for log in relevant {
+            guard let currentDate = formatter.date(from: log.dateISO) else { continue }
+            if let prev = previousDate {
+                let diff = Calendar(identifier: .gregorian).dateComponents([.day], from: prev, to: currentDate).day ?? 0
+                if diff == 0 {
+                    continue
+                } else if diff > 1 {
+                    run = 0
+                }
             }
-            let diff = Calendar(identifier: .gregorian).dateComponents([.day], from: prev, to: currentDate).day ?? 0
-            if diff == 1 {
+            if log.fajrCompleted {
                 run += 1
                 best = max(best, run)
-            } else if diff > 1 {
-                run = 1
             }
             previousDate = currentDate
         }
@@ -162,18 +175,31 @@ public struct UserPreferences: Codable, Hashable, Sendable {
     public var adjustments: PrayerAdjustments
     public var manualLocation: PrayerLocation?
     public var fajrAlarmEnabled: Bool
-    public var fajrAlarmOffsetMinutes: Int // e.g. 0 (at Adhan), -15 (15m before), +10 (10m after)
+    public var fajrAlarmOffsetMinutes: Int
     public var suhoorAlarmEnabled: Bool
-    public var suhoorOffsetMinutesBeforeFajr: Int // e.g. 45 min before Fajr
+    public var suhoorOffsetMinutesBeforeFajr: Int
     public var tahajjudAlarmEnabled: Bool
-    public var extraPrayerAlarms: Set<Prayer> // Pro Silent-Mode alarms for Dhuhr/Asr/Maghrib/Isha
-    public var prayerReminderNotifications: Set<Prayer> // Free local notification reminders
+    public var extraPrayerAlarms: Set<Prayer>
+    public var prayerReminderNotifications: Set<Prayer>
     public var alarmTone: AlarmTone
     public var wakeMission: WakeMissionType
     public var registeredBarcodeValue: String?
     public var failsafeReRingEnabled: Bool
     public var ramadanModeEnabled: Bool
     public var streakFreezeEnabled: Bool
+
+    // Tier 1 Preferences (backwards-compatible defaults)
+    public var excusedModeEnabled: Bool
+    public var pauseAlarmsWhenExcused: Bool
+    public var pauseShieldWhenExcused: Bool
+    public var sleepCycleGoal: Int
+    public var bedtimeWindDownReminderEnabled: Bool
+    public var hijriDayOffset: Int
+    public var sunnahFastRemindersEnabled: Bool
+    public var jumuahReminderEnabled: Bool
+    public var preAdhanLeadMinutes: Int
+    public var silentPrayerBanners: Bool
+    public var preSunriseLastCallMinutes: Int
 
     public init(
         hasCompletedOnboarding: Bool = false,
@@ -196,7 +222,18 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         registeredBarcodeValue: String? = nil,
         failsafeReRingEnabled: Bool = false,
         ramadanModeEnabled: Bool = true,
-        streakFreezeEnabled: Bool = true
+        streakFreezeEnabled: Bool = true,
+        excusedModeEnabled: Bool = false,
+        pauseAlarmsWhenExcused: Bool = true,
+        pauseShieldWhenExcused: Bool = true,
+        sleepCycleGoal: Int = 5,
+        bedtimeWindDownReminderEnabled: Bool = false,
+        hijriDayOffset: Int = 0,
+        sunnahFastRemindersEnabled: Bool = false,
+        jumuahReminderEnabled: Bool = true,
+        preAdhanLeadMinutes: Int = 0,
+        silentPrayerBanners: Bool = false,
+        preSunriseLastCallMinutes: Int = 15
     ) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
         self.displayName = displayName
@@ -219,6 +256,17 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         self.failsafeReRingEnabled = failsafeReRingEnabled
         self.ramadanModeEnabled = ramadanModeEnabled
         self.streakFreezeEnabled = streakFreezeEnabled
+        self.excusedModeEnabled = excusedModeEnabled
+        self.pauseAlarmsWhenExcused = pauseAlarmsWhenExcused
+        self.pauseShieldWhenExcused = pauseShieldWhenExcused
+        self.sleepCycleGoal = sleepCycleGoal
+        self.bedtimeWindDownReminderEnabled = bedtimeWindDownReminderEnabled
+        self.hijriDayOffset = hijriDayOffset
+        self.sunnahFastRemindersEnabled = sunnahFastRemindersEnabled
+        self.jumuahReminderEnabled = jumuahReminderEnabled
+        self.preAdhanLeadMinutes = preAdhanLeadMinutes
+        self.silentPrayerBanners = silentPrayerBanners
+        self.preSunriseLastCallMinutes = preSunriseLastCallMinutes
     }
 
     public init(from decoder: Decoder) throws {
@@ -245,6 +293,17 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         failsafeReRingEnabled = try c.decodeIfPresent(Bool.self, forKey: .failsafeReRingEnabled) ?? false
         ramadanModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .ramadanModeEnabled) ?? true
         streakFreezeEnabled = try c.decodeIfPresent(Bool.self, forKey: .streakFreezeEnabled) ?? true
+        excusedModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .excusedModeEnabled) ?? false
+        pauseAlarmsWhenExcused = try c.decodeIfPresent(Bool.self, forKey: .pauseAlarmsWhenExcused) ?? true
+        pauseShieldWhenExcused = try c.decodeIfPresent(Bool.self, forKey: .pauseShieldWhenExcused) ?? true
+        sleepCycleGoal = try c.decodeIfPresent(Int.self, forKey: .sleepCycleGoal) ?? 5
+        bedtimeWindDownReminderEnabled = try c.decodeIfPresent(Bool.self, forKey: .bedtimeWindDownReminderEnabled) ?? false
+        hijriDayOffset = try c.decodeIfPresent(Int.self, forKey: .hijriDayOffset) ?? 0
+        sunnahFastRemindersEnabled = try c.decodeIfPresent(Bool.self, forKey: .sunnahFastRemindersEnabled) ?? false
+        jumuahReminderEnabled = try c.decodeIfPresent(Bool.self, forKey: .jumuahReminderEnabled) ?? true
+        preAdhanLeadMinutes = try c.decodeIfPresent(Int.self, forKey: .preAdhanLeadMinutes) ?? 0
+        silentPrayerBanners = try c.decodeIfPresent(Bool.self, forKey: .silentPrayerBanners) ?? false
+        preSunriseLastCallMinutes = try c.decodeIfPresent(Int.self, forKey: .preSunriseLastCallMinutes) ?? 15
     }
 }
 

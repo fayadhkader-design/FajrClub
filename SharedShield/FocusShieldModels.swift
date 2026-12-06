@@ -76,6 +76,8 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
     public var bedtimeShieldEnabled: Bool
     public var bedtimeHour: Int
     public var bedtimeMinute: Int
+    public var syncBedtimeToFajr: Bool
+    public var sleepCycleTarget: Int
     public var salahWindowEnabled: Bool
     public var salahWindowMinutes: Int
     public var shieldedPrayers: Set<Prayer>
@@ -87,6 +89,8 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
         bedtimeShieldEnabled: Bool = false,
         bedtimeHour: Int = 23,
         bedtimeMinute: Int = 0,
+        syncBedtimeToFajr: Bool = false,
+        sleepCycleTarget: Int = 5,
         salahWindowEnabled: Bool = false,
         salahWindowMinutes: Int = 15,
         shieldedPrayers: Set<Prayer> = Set(Prayer.allCases),
@@ -97,12 +101,29 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
         self.bedtimeShieldEnabled = bedtimeShieldEnabled
         self.bedtimeHour = bedtimeHour
         self.bedtimeMinute = bedtimeMinute
+        self.syncBedtimeToFajr = syncBedtimeToFajr
+        self.sleepCycleTarget = sleepCycleTarget
         self.salahWindowEnabled = salahWindowEnabled
         self.salahWindowMinutes = salahWindowMinutes
         self.shieldedPrayers = shieldedPrayers
         self.strictPartnerUnlockEnabled = strictPartnerUnlockEnabled
         self.partnerPairingSeed = partnerPairingSeed
         self.lastEmergencyOverrideDateISO = lastEmergencyOverrideDateISO
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bedtimeShieldEnabled = try c.decodeIfPresent(Bool.self, forKey: .bedtimeShieldEnabled) ?? false
+        bedtimeHour = try c.decodeIfPresent(Int.self, forKey: .bedtimeHour) ?? 23
+        bedtimeMinute = try c.decodeIfPresent(Int.self, forKey: .bedtimeMinute) ?? 0
+        syncBedtimeToFajr = try c.decodeIfPresent(Bool.self, forKey: .syncBedtimeToFajr) ?? false
+        sleepCycleTarget = try c.decodeIfPresent(Int.self, forKey: .sleepCycleTarget) ?? 5
+        salahWindowEnabled = try c.decodeIfPresent(Bool.self, forKey: .salahWindowEnabled) ?? false
+        salahWindowMinutes = try c.decodeIfPresent(Int.self, forKey: .salahWindowMinutes) ?? 15
+        shieldedPrayers = try c.decodeIfPresent(Set<Prayer>.self, forKey: .shieldedPrayers) ?? Set(Prayer.allCases)
+        strictPartnerUnlockEnabled = try c.decodeIfPresent(Bool.self, forKey: .strictPartnerUnlockEnabled) ?? false
+        partnerPairingSeed = try c.decodeIfPresent(String.self, forKey: .partnerPairingSeed) ?? AccountabilityCodeGenerator.generateSeed()
+        lastEmergencyOverrideDateISO = try c.decodeIfPresent(String.self, forKey: .lastEmergencyOverrideDateISO)
     }
 
     public func canUseEmergencyOverride(todayISO: String = Self.todayISOString()) -> Bool {
