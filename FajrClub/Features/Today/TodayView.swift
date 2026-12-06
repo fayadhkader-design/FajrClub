@@ -45,8 +45,14 @@ public struct TodayView: View {
 
                         prayerLedger(nextEntry: nextEntry)
 
+                        if IslamicCalendarHelper.isFriday(now) {
+                            jumuahKahfStrip
+                        }
+
                         if appState.preferences.ramadanModeEnabled {
                             ramadanStrip(now: now, ramadan: ramadan)
+                        } else if let sunnahNote = sunnahFastCue(for: now) {
+                            sunnahFastStrip(sunnahNote)
                         }
 
                         quickControlsGroup
@@ -107,12 +113,25 @@ public struct TodayView: View {
     // MARK: - Dawn Header & Horizon Arc
 
     private func dawnHeader(now: Date, nextEntry: PrayerEntry) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let hijriText = IslamicCalendarHelper.hijriDateString(
+            for: now,
+            dayOffset: appState.preferences.hijriDayOffset
+        )
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(appState.todaySchedule.location.cityName) · \(now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
-                    .font(.subheadline)
-                    .foregroundStyle(FajrTheme.textSecondary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(appState.todaySchedule.location.cityName) · \(now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+                        .font(.subheadline)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                        .lineLimit(1)
+                    Text(
+                        appState.preferences.excusedModeEnabled
+                            ? "\(hijriText) · Streak paused"
+                            : hijriText
+                    )
+                    .font(.caption)
+                    .foregroundStyle(appState.preferences.excusedModeEnabled ? FajrTheme.shieldSlate : FajrTheme.textTertiary)
+                }
                 Spacer()
                 Text("\(todayLog?.completedCount ?? 0) of 5")
                     .font(.subheadline.weight(.medium).monospacedDigit())
@@ -198,19 +217,90 @@ public struct TodayView: View {
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
             } else {
-                HStack(alignment: .firstTextBaseline) {
-                    Label("Ramadan", systemImage: "moon.haze")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Spacer()
-                    Text("In \(ramadan.daysUntilRamadan2027) days")
-                        .font(.subheadline.weight(.medium).monospacedDigit())
-                        .foregroundStyle(FajrTheme.sage)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label("Ramadan", systemImage: "moon.haze")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Spacer()
+                        Text("In \(ramadan.daysUntilRamadan2027) days")
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .foregroundStyle(FajrTheme.sage)
+                    }
+
+                    if let sunnahNote = sunnahFastCue(for: now) {
+                        FajrHairline()
+                        HStack {
+                            Text(sunnahNote)
+                                .font(.footnote)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                            Spacer()
+                        }
+                    }
                 }
             }
         }
         .padding(16)
         .fajrGroup()
+    }
+
+    private var jumuahKahfStrip: some View {
+        let done = todayLog?.surahKahfCompleted ?? false
+        return Button {
+            toggleSurahKahf()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.title3.weight(.light))
+                    .foregroundStyle(done ? FajrTheme.sage : FajrTheme.accent)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Jumu'ah · Surah Al-Kahf")
+                        .font(.body)
+                        .foregroundStyle(done ? FajrTheme.textSecondary : FajrTheme.textPrimary)
+                    Text(done ? "Completed today" : "Tap to mark read")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+            .fajrGroup()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sunnahFastStrip(_ text: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "moon")
+                .font(.footnote)
+                .foregroundStyle(FajrTheme.sage)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(FajrTheme.textSecondary)
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .fajrGroup()
+    }
+
+    private func sunnahFastCue(for now: Date) -> String? {
+        if let todayFast = IslamicCalendarHelper.sunnahFastReason(
+            for: now,
+            dayOffset: appState.preferences.hijriDayOffset
+        ) {
+            return "Today · \(todayFast)"
+        }
+        if let tomorrowFast = IslamicCalendarHelper.tomorrowSunnahFastReason(
+            from: now,
+            dayOffset: appState.preferences.hijriDayOffset
+        ) {
+            return "Tomorrow · \(tomorrowFast)"
+        }
+        return nil
     }
 
     // MARK: - Daily Prayer Ledger (Single Grouped Surface)
@@ -450,6 +540,7 @@ public struct TodayView: View {
 
         if prayer == .fajr && nextValue {
             HapticEngine.success()
+            appState.notificationService.cancelTodaysFajrLastCall()
             Task {
                 for club in appState.clubService.joinedClubs {
                     try? await appState.clubService.recordFajrCheckIn(clubID: club.id, localDateISO: todayISO)
@@ -470,5 +561,20 @@ public struct TodayView: View {
         Task {
             await appState.refreshLiveActivityIfRunning(fajrStreak: updatedStreak)
         }
+    }
+
+    private func toggleSurahKahf() {
+        HapticEngine.selection()
+        let log: DailyPrayerLog
+        if let existing = todayLog {
+            log = existing
+        } else {
+            let created = DailyPrayerLog(dateISO: todayISO, date: .now)
+            modelContext.insert(created)
+            log = created
+        }
+        log.surahKahfCompleted.toggle()
+        log.updatedAt = .now
+        try? modelContext.save()
     }
 }
