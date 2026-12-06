@@ -71,4 +71,43 @@ final class ClubAndAffiliateTests: XCTestCase {
         subService.clearAffiliateCode()
         XCTAssertNil(subService.appliedAffiliate)
     }
+
+    func testLeaveSingleClubPreservesOtherClubs() async throws {
+        let service = FajrClubService(supabaseURL: nil, supabaseAnonKey: nil)
+        try await service.deleteMyClubData()
+
+        let unc = try await service.joinClub(code: "UNCMSA", displayName: "Fayadh")
+        let demo = try await service.joinClub(code: "DEMO27", displayName: "Fayadh")
+        XCTAssertEqual(service.joinedClubs.count, 2)
+
+        try await service.leaveClub(clubID: unc.id)
+        XCTAssertEqual(service.joinedClubs.count, 1)
+        XCTAssertEqual(service.joinedClubs.first?.id, demo.id)
+
+        try await service.deleteMyClubData()
+    }
+
+    func testUpdateDisplayNameSyncsAcrossJoinedClubs() async throws {
+        let service = FajrClubService(supabaseURL: nil, supabaseAnonKey: nil)
+        try await service.deleteMyClubData()
+
+        _ = try await service.joinClub(code: "UNCMSA", displayName: "OldName")
+        try await service.updateDisplayName("Fayadh K.")
+
+        let updatedName = service.joinedClubs.first?.members.first(where: \.isCurrentUser)?.displayName
+        XCTAssertEqual(updatedName, "Fayadh K.")
+
+        try await service.deleteMyClubData()
+    }
+
+    func testAffiliateAttributionHasherProducesDeterministic64CharHex() {
+        let h1 = AffiliateAttributionHasher.sha256Hex(originalTransactionID: 2000000123456789)
+        let h2 = AffiliateAttributionHasher.sha256Hex(originalTransactionID: 2000000123456789)
+        let h3 = AffiliateAttributionHasher.sha256Hex(originalTransactionID: 2000000123456790)
+
+        XCTAssertEqual(h1, h2)
+        XCTAssertNotEqual(h1, h3)
+        XCTAssertEqual(h1.count, 64)
+        XCTAssertTrue(h1.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) })
+    }
 }
