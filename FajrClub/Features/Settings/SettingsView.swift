@@ -4,6 +4,7 @@ public struct SettingsView: View {
     @Environment(AppState.self) private var appState
 
     @State private var showAdjustmentsSheet = false
+    @State private var showCitySearchSheet = false
     @State private var showDeleteClubConfirm = false
     @State private var affiliateCodeInput = ""
     @State private var settingsToast: String?
@@ -18,6 +19,7 @@ public struct SettingsView: View {
 
             Form {
                 proStatusSection
+                focusShieldSection
                 prayerCalculationSection(prefs: $bindableState.preferences)
                 locationPrivacySection(prefs: $bindableState.preferences)
                 ramadanAndLiveSurfaceSection(prefs: $bindableState.preferences)
@@ -30,6 +32,14 @@ public struct SettingsView: View {
         .navigationBarTitleDisplayMode(.large)
         .sheet(isPresented: $showAdjustmentsSheet) {
             ManualAdjustmentsSheet(adjustments: $bindableState.preferences.adjustments)
+        }
+        .sheet(isPresented: $showCitySearchSheet) {
+            CitySearchSheet { selected in
+                appState.preferences.manualLocation = selected
+                if selected == nil {
+                    appState.locationService.requestLocationPermissionAndFix()
+                }
+            }
         }
         .alert("Delete Club Data?", isPresented: $showDeleteClubConfirm) {
             Button("Delete All Club Records", role: .destructive) {
@@ -94,6 +104,36 @@ public struct SettingsView: View {
         }
     }
 
+    private var focusShieldSection: some View {
+        let shield = appState.focusShieldService
+        return Section {
+            NavigationLink {
+                FocusShieldView()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: shield.isShieldEngaged ? "lock.shield.fill" : "shield.lefthalf.filled")
+                        .font(.title3)
+                        .foregroundStyle(shield.isShieldEngaged ? FajrTheme.horizonGold : FajrTheme.emerald)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Salah & Pre-Fajr Focus Shield")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text(shield.isShieldEngaged
+                             ? "Shield currently engaged"
+                             : (shield.activeScheduleCount > 0
+                                ? "\(shield.activeScheduleCount) schedule\(shield.activeScheduleCount == 1 ? "" : "s") armed • \(shield.selectionSummary.totalCount) selected"
+                                : "Block doomscrolling before Fajr & during Salah (1 app Free)"))
+                            .font(.caption)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
+            }
+            .listRowBackground(FajrTheme.surfaceElevated)
+        } header: {
+            Text("Screen Time Focus Shield")
+        }
+    }
+
     private func prayerCalculationSection(prefs: Binding<UserPreferences>) -> some View {
         Section {
             Picker("Calculation Method", selection: prefs.calculationMethod) {
@@ -146,19 +186,16 @@ public struct SettingsView: View {
             }
             .listRowBackground(FajrTheme.surface)
 
-            Menu {
-                Button("Use Live On-Device GPS") {
-                    prefs.manualLocation.wrappedValue = nil
-                    appState.locationService.requestLocationPermissionAndFix()
-                }
-                Divider()
-                ForEach(PrayerLocation.presetCities) { city in
-                    Button(city.cityName) {
-                        prefs.manualLocation.wrappedValue = city
-                    }
-                }
+            Button {
+                showCitySearchSheet = true
             } label: {
-                Label("Switch City or Use GPS", systemImage: "globe.americas.fill")
+                HStack {
+                    Label("Search Any City or Use GPS", systemImage: "globe.americas.fill")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textMuted)
+                }
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
@@ -174,6 +211,32 @@ public struct SettingsView: View {
                 Label("Ramadan Suhoor / Iftar Banner", systemImage: "moon.haze.fill")
             }
             .tint(FajrTheme.emerald)
+            .listRowBackground(FajrTheme.surface)
+
+            Toggle(isOn: Binding(
+                get: { prefs.streakFreezeEnabled.wrappedValue && appState.subscriptionService.isPro },
+                set: { newValue in
+                    if newValue && !appState.subscriptionService.isPro {
+                        appState.presentPaywall(headline: "Protect your Fajr streak with Weekly Freeze")
+                        return
+                    }
+                    prefs.streakFreezeEnabled.wrappedValue = newValue
+                }
+            )) {
+                HStack(spacing: 6) {
+                    Label("Weekly Streak Freeze", systemImage: "snowflake")
+                    if !appState.subscriptionService.isPro {
+                        Text("PRO")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(FajrTheme.obsidian)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(FajrTheme.horizonGold)
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+            .tint(FajrTheme.horizonGold)
             .listRowBackground(FajrTheme.surface)
 
             Button {

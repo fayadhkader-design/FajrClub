@@ -7,6 +7,7 @@ public struct OnboardingView: View {
     @State private var selectedGoal = "Wake up on Silent Mode every Fajr"
     @State private var msaCodeInput = ""
     @State private var codeStatusText: String?
+    @State private var showCitySearchSheet = false
 
     private let wakeGoals = [
         "Wake up on Silent Mode every Fajr",
@@ -49,6 +50,14 @@ public struct OnboardingView: View {
         .onAppear {
             displayName = appState.preferences.displayName
             selectedGoal = appState.preferences.wakeGoalDescription
+        }
+        .sheet(isPresented: $showCitySearchSheet) {
+            CitySearchSheet { selected in
+                appState.preferences.manualLocation = selected
+                if selected == nil {
+                    appState.locationService.requestLocationPermissionAndFix()
+                }
+            }
         }
     }
 
@@ -268,14 +277,11 @@ public struct OnboardingView: View {
                     }
                     .buttonStyle(FajrSecondaryButtonStyle())
 
-                    Menu {
-                        ForEach(PrayerLocation.presetCities) { city in
-                            Button(city.cityName) {
-                                appState.preferences.manualLocation = city
-                            }
-                        }
+                    Button {
+                        HapticEngine.light()
+                        showCitySearchSheet = true
                     } label: {
-                        Text("Pick City")
+                        Text("Search City")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(FajrTheme.horizonGold)
                             .padding(.horizontal, 14)
@@ -424,12 +430,16 @@ public struct OnboardingView: View {
                     .foregroundStyle(FajrTheme.textSecondary)
 
                 Button {
+                    let effectiveMission: WakeMissionType = (appState.preferences.wakeMission.isPro && !appState.subscriptionService.isPro)
+                        ? .tapAwake
+                        : appState.preferences.wakeMission
                     Task {
                         await appState.alarmService.scheduleFiveSecondTestAlarm(
-                            mission: appState.preferences.wakeMission,
-                            failsafeEnabled: appState.preferences.failsafeReRingEnabled
+                            mission: effectiveMission,
+                            failsafeEnabled: appState.preferences.failsafeReRingEnabled && appState.subscriptionService.isPro,
+                            tone: appState.preferences.alarmTone
                         ) {
-                            appState.openWakeMission(mission: appState.preferences.wakeMission)
+                            appState.openWakeMission(mission: effectiveMission)
                         }
                     }
                 } label: {
@@ -504,7 +514,10 @@ public struct OnboardingView: View {
         appState.preferences.wakeGoalDescription = selectedGoal
         appState.preferences.hasCompletedOnboarding = true
         Task {
+            _ = await appState.notificationService.requestAuthorization()
             await appState.syncAlarms()
+            await appState.syncNotifications()
+            appState.syncFocusShield()
             if openPaywall {
                 appState.presentPaywall(headline: "Start your 7-day Ramadan Pro trial")
             }
