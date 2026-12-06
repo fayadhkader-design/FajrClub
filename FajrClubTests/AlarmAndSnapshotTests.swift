@@ -83,4 +83,59 @@ final class AlarmAndSnapshotTests: XCTestCase {
         XCTAssertEqual(StreakCalculator.currentFajrStreak(logsByISO: map, today: baseDate, calendar: cal), 3)
         XCTAssertEqual(StreakCalculator.longestFajrStreak(logs: logs), 4)
     }
+
+    func testWidgetSnapshotRefreshedRollsOverStaleYesterdaySnapshot() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let yesterdayNoon = cal.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 12))!
+        let todayMidMorning = cal.date(from: DateComponents(year: 2026, month: 12, day: 6, hour: 9))!
+
+        let staleSnapshot = SharedScheduleSnapshot.fallback(now: yesterdayNoon)
+        let refreshed = staleSnapshot.refreshed(for: todayMidMorning, calendar: cal)
+        let next = refreshed.nextPrayerEntry(after: todayMidMorning)
+
+        XCTAssertTrue(next.time > todayMidMorning, "Widget next prayer must always be in the future, never counting up")
+        XCTAssertEqual(next.prayer, .dhuhr)
+        XCTAssertTrue(refreshed.completedPrayersToday.isEmpty)
+        XCTAssertEqual(refreshed.fajrStreak, staleSnapshot.fajrStreak)
+    }
+
+    func testSharedAlarmStateStorePersistsSelectedAlarmTone() {
+        let original = SharedAlarmStateStore.selectedAlarmTone
+        SharedAlarmStateStore.selectedAlarmTone = .fajrBell
+        XCTAssertEqual(SharedAlarmStateStore.selectedAlarmTone, .fajrBell)
+        SharedAlarmStateStore.selectedAlarmTone = .systemDefault
+        XCTAssertEqual(SharedAlarmStateStore.selectedAlarmTone, .systemDefault)
+        SharedAlarmStateStore.selectedAlarmTone = original
+    }
+
+    @MainActor
+    func testPostMidnightTahajjudFindsUpcomingEarlyMorningLastThird() async {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let halfPastMidnight = cal.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 0, minute: 30))!
+
+        let engine = PrayerEngine()
+        let service = FajrAlarmService(observeSystemUpdates: false)
+        var prefs = UserPreferences()
+        prefs.fajrAlarmEnabled = true
+        prefs.tahajjudAlarmEnabled = true
+
+        await service.syncRollingSchedule(
+            engine: engine,
+            location: .chapelHill,
+            preferences: prefs,
+            isPro: true,
+            now: halfPastMidnight
+        )
+
+        guard let nextTahajjud = service.nextArmedTahajjudTime else {
+            XCTFail("Expected nextArmedTahajjudTime to be computed after midnight")
+            return
+        }
+        // Must arm THIS morning's (~2:30-4:00 AM Dec 7) Tahajjud, not skip ahead 24h to Dec 8!
+        let hoursAhead = nextTahajjud.timeIntervalSince(halfPastMidnight) / 3600.0
+        XCTAssertGreaterThan(hoursAhead, 0.5)
+        XCTAssertLessThan(hoursAhead, 6.0)
+    }
 }
