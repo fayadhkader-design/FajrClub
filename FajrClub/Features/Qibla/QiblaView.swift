@@ -12,6 +12,7 @@ public struct QiblaView: View {
     }
 
     @State private var selectedMode: Mode = .compass
+    @State private var editingDayDate: Date?
 
     public init() {}
 
@@ -49,6 +50,14 @@ public struct QiblaView: View {
         }
         .onDisappear {
             appState.locationService.stopCompassUpdates()
+        }
+        .sheet(isPresented: Binding(
+            get: { editingDayDate != nil },
+            set: { if !$0 { editingDayDate = nil } }
+        )) {
+            if let date = editingDayDate {
+                dayLogEditorSheet(for: date)
+            }
         }
     }
 
@@ -208,17 +217,60 @@ public struct QiblaView: View {
 
     private var ramadanTrackerSection: some View {
         let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
-        let currentStreak = StreakCalculator.currentFajrStreak(logsByISO: map)
+        let currentStreak = StreakCalculator.currentFajrStreak(
+            logsByISO: map,
+            allowWeeklyFreeze: appState.streakFreezeActive
+        )
         let bestStreak = StreakCalculator.longestFajrStreak(logs: logs)
         let todayISO = SharedAlarmStateStore.isoDayString()
         let todayLog = map[todayISO]
         let days = last30Days()
+        let fajr30Count = days.reduce(0) { acc, day in
+            acc + (map[SharedAlarmStateStore.isoDayString(for: day)]?.fajrCompleted == true ? 1 : 0)
+        }
+        let totalPrayers30 = days.reduce(0) { acc, day in
+            acc + (map[SharedAlarmStateStore.isoDayString(for: day)]?.completedCount ?? 0)
+        }
+        let fasts30Count = days.reduce(0) { acc, day in
+            acc + (map[SharedAlarmStateStore.isoDayString(for: day)]?.fastedToday == true ? 1 : 0)
+        }
+        let fajrPercent = Int((Double(fajr30Count) / 30.0 * 100.0).rounded())
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
-                metricTile(title: "CURRENT FAJR STREAK", value: "\(currentStreak) days", icon: "flame.fill")
+                metricTile(title: "CURRENT FAJR STREAK", value: "\(currentStreak) days", subtitle: appState.streakFreezeActive ? "Weekly Freeze Active" : nil, icon: "flame.fill")
                 metricTile(title: "BEST STREAK", value: "\(bestStreak) days", icon: "trophy.fill")
             }
+
+            // 30-Day Ramadan & Salah Analytics Summary
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("30-DAY CONSISTENCY ANALYTICS")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(FajrTheme.textMuted)
+                    Spacer()
+                    if appState.streakFreezeActive {
+                        FajrStatusPill("Streak Freeze On", systemImage: "snowflake", tint: FajrTheme.emerald)
+                    } else if !appState.subscriptionService.isPro {
+                        Button("Unlock Freeze") {
+                            appState.presentPaywall(headline: "Protect your Fajr streak with Weekly Freeze")
+                        }
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(FajrTheme.horizonGold)
+                    }
+                }
+
+                ProgressView(value: Double(fajr30Count), total: 30)
+                    .tint(FajrTheme.horizonGold)
+
+                HStack(spacing: 10) {
+                    analyticsPill(value: "\(fajrPercent)%", label: "Fajr Rate", tint: FajrTheme.horizonGold)
+                    analyticsPill(value: "\(totalPrayers30)/150", label: "5-Salah", tint: FajrTheme.textPrimary)
+                    analyticsPill(value: "\(fasts30Count)d", label: "Fasted", tint: FajrTheme.emerald)
+                }
+            }
+            .padding(16)
+            .fajrCard(elevated: true)
 
             // 1-Tap Fasting Log for Today
             HStack {
@@ -251,9 +303,15 @@ public struct QiblaView: View {
             .fajrCard(elevated: true)
 
             VStack(alignment: .leading, spacing: 12) {
-                Text("ROLLING 30-DAY FAJR & FASTING HEATMAP")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
+                HStack {
+                    Text("ROLLING 30-DAY FAJR & FASTING HEATMAP")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(FajrTheme.textMuted)
+                    Spacer()
+                    Text("Tap day to edit")
+                        .font(.caption2)
+                        .foregroundStyle(FajrTheme.textMuted)
+                }
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
                     ForEach(Array(days.enumerated()), id: \.offset) { index, date in
@@ -262,26 +320,32 @@ public struct QiblaView: View {
                         let fajr = log?.fajrCompleted ?? false
                         let fasted = log?.fastedToday ?? false
 
-                        VStack(spacing: 4) {
-                            Text("\(index + 1)")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(fajr ? FajrTheme.obsidian : FajrTheme.textSecondary)
-                            if fasted {
-                                Image(systemName: "moon.fill")
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(fajr ? FajrTheme.obsidian : FajrTheme.emerald)
+                        Button {
+                            HapticEngine.selection()
+                            editingDayDate = date
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text("\(index + 1)")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(fajr ? FajrTheme.obsidian : FajrTheme.textSecondary)
+                                if fasted {
+                                    Image(systemName: "moon.fill")
+                                        .font(.system(size: 8))
+                                        .foregroundStyle(fajr ? FajrTheme.obsidian : FajrTheme.emerald)
+                                }
                             }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(fajr ? FajrTheme.horizonGold : FajrTheme.surfaceElevated)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(fasted ? FajrTheme.emerald : FajrTheme.border, lineWidth: fasted ? 1.5 : 1)
+                            )
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(fajr ? FajrTheme.horizonGold : FajrTheme.surfaceElevated)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(fasted ? FajrTheme.emerald : FajrTheme.border, lineWidth: fasted ? 1.5 : 1)
-                        )
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -297,6 +361,106 @@ public struct QiblaView: View {
             .padding(16)
             .fajrCard()
         }
+    }
+
+    private func analyticsPill(value: String, label: String, tint: Color) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                .foregroundStyle(tint)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(FajrTheme.textMuted)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 9)
+        .background(FajrTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func dayLogEditorSheet(for date: Date) -> some View {
+        let iso = SharedAlarmStateStore.isoDayString(for: date)
+        let log = logs.first(where: { $0.dateISO == iso })
+        return NavigationStack {
+            ZStack {
+                FajrDawnCanvas()
+                List {
+                    Section("5 Daily Prayers") {
+                        ForEach(Prayer.allCases) { prayer in
+                            let done = log?.isCompleted(prayer) ?? false
+                            Button {
+                                toggleLog(date: date, iso: iso, prayer: prayer)
+                            } label: {
+                                HStack {
+                                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(done ? FajrTheme.emerald : FajrTheme.textMuted)
+                                    Text(prayer.displayName)
+                                        .foregroundStyle(FajrTheme.textPrimary)
+                                    Spacer()
+                                    Text(prayer.arabicName)
+                                        .font(.caption)
+                                        .foregroundStyle(FajrTheme.textSecondary)
+                                }
+                            }
+                            .listRowBackground(FajrTheme.surface)
+                        }
+                    }
+
+                    Section("Fasting") {
+                        Button {
+                            toggleFast(date: date, iso: iso)
+                        } label: {
+                            HStack {
+                                Image(systemName: (log?.fastedToday == true) ? "moon.fill" : "moon")
+                                    .foregroundStyle((log?.fastedToday == true) ? FajrTheme.emerald : FajrTheme.textMuted)
+                                Text("Fasted on this day")
+                                    .foregroundStyle(FajrTheme.textPrimary)
+                                Spacer()
+                                if log?.fastedToday == true {
+                                    Text("Logged")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(FajrTheme.emerald)
+                                }
+                            }
+                        }
+                        .listRowBackground(FajrTheme.surface)
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+            .navigationTitle(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { editingDayDate = nil }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func toggleLog(date: Date, iso: String, prayer: Prayer) {
+        HapticEngine.selection()
+        let log = fetchOrCreateLog(date: date, iso: iso)
+        log.setCompleted(prayer, !log.isCompleted(prayer))
+        try? modelContext.save()
+    }
+
+    private func toggleFast(date: Date, iso: String) {
+        HapticEngine.selection()
+        let log = fetchOrCreateLog(date: date, iso: iso)
+        log.fastedToday.toggle()
+        log.updatedAt = .now
+        try? modelContext.save()
+    }
+
+    private func fetchOrCreateLog(date: Date, iso: String) -> DailyPrayerLog {
+        if let existing = logs.first(where: { $0.dateISO == iso }) {
+            return existing
+        }
+        let created = DailyPrayerLog(dateISO: iso, date: date)
+        modelContext.insert(created)
+        return created
     }
 
     private func toggleFastedToday() {
