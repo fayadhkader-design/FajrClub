@@ -12,7 +12,7 @@ public struct MathChallengeProblem: Hashable, Sendable {
     }
 
     public var prompt: String {
-        "\(lhs) + \(rhs)"
+        "\(lhs) + \(rhs) = ?"
     }
 
     public static func generateSet(count: Int = 3) -> [MathChallengeProblem] {
