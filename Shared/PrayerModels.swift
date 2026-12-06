@@ -369,6 +369,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
     case tapAwake
     case morningDhikr
     case wuduCheckIn
+    case barcodeScan
     case quickMath
 
     public var id: String { rawValue }
@@ -378,6 +379,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
         case .tapAwake: "Awake Confirmation"
         case .morningDhikr: "Morning Dhikr Tap"
         case .wuduCheckIn: "Wudu Check-In"
+        case .barcodeScan: "Barcode / Sink Scan"
         case .quickMath: "Quick Math"
         }
     }
@@ -387,6 +389,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
         case .tapAwake: "1-tap confirmation with calm breath reset"
         case .morningDhikr: "3-step Sunnah waking remembrance"
         case .wuduCheckIn: "Step-by-step out-of-bed & wudu check"
+        case .barcodeScan: "Scan your bathroom toothpaste or soap barcode to disarm"
         case .quickMath: "Solve 3 crisp arithmetic prompts to dismiss"
         }
     }
@@ -396,12 +399,45 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
         case .tapAwake: "hand.tap.fill"
         case .morningDhikr: "sparkles"
         case .wuduCheckIn: "drop.fill"
+        case .barcodeScan: "barcode.viewfinder"
         case .quickMath: "function"
         }
     }
 
     public var isPro: Bool {
         self != .tapAwake
+    }
+}
+
+public enum AlarmTone: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
+    case systemDefault
+    case dawnHorizon
+    case fajrBell
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .systemDefault: "System Dawn Default"
+        case .dawnHorizon: "Dawn Horizon Chime"
+        case .fajrBell: "Fajr Rising Bell"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .systemDefault: "Native iOS AlarmKit alert tone"
+        case .dawnHorizon: "Warm ascending pentatonic dawn chime"
+        case .fajrBell: "Clear resonant wake chime for deep sleepers"
+        }
+    }
+
+    public var bundledResourceName: String? {
+        switch self {
+        case .systemDefault: nil
+        case .dawnHorizon: "dawn_horizon.caf"
+        case .fajrBell: "fajr_bell.caf"
+        }
     }
 }
 
