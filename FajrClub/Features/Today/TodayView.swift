@@ -30,6 +30,7 @@ public struct TodayView: View {
 
             TimelineView(.periodic(from: .now, by: 1.0)) { context in
                 let now = context.date
+                let activeDayKey = SharedAlarmStateStore.isoDayString(for: now)
                 let nextEntry = appState.todaySchedule.nextPrayer(after: now)
                     ?? PrayerEntry(prayer: .fajr, time: appState.tomorrowSchedule.fajr)
                 let ramadan = appState.engine.ramadanCountdown(
@@ -67,6 +68,13 @@ public struct TodayView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 28)
+                }
+                .onChange(of: activeDayKey) { _, _ in
+                    appState.recalculateSchedule(now: now)
+                    Task {
+                        await appState.syncAlarms()
+                        await appState.syncNotifications()
+                    }
                 }
             }
         }
