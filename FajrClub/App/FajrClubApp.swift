@@ -18,6 +18,9 @@ public struct FajrClubApp: App {
                 .tint(FajrTheme.accent)
                 .task {
                     await appState.bootstrap()
+                    #if DEBUG
+                    applyDebugLaunchRouteIfPresent()
+                    #endif
                     scheduleNextBackgroundRefresh()
                 }
                 .onOpenURL { url in
@@ -114,4 +117,39 @@ public struct FajrClubApp: App {
         request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 3600)
         try? BGTaskScheduler.shared.submit(request)
     }
+
+    #if DEBUG
+    @MainActor
+    private func applyDebugLaunchRouteIfPresent() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "-screenshotScreen"), idx + 1 < args.count else { return }
+        appState.preferences.hasCompletedOnboarding = true
+        let screen = args[idx + 1].lowercased()
+        switch screen {
+        case "today":
+            appState.selectedTab = .today
+        case "alarm":
+            appState.selectedTab = .alarm
+        case "qibla":
+            appState.selectedTab = .qibla
+        case "clubs":
+            appState.selectedTab = .clubs
+            if appState.clubService.joinedClubs.isEmpty {
+                Task {
+                    _ = try? await appState.clubService.joinClub(code: "UNCMSA", displayName: "Fayadh")
+                }
+            }
+        case "settings":
+            appState.selectedTab = .settings
+        case "shield":
+            appState.selectedTab = .today
+            appState.showFocusShieldSheet = true
+        case "paywall":
+            appState.selectedTab = .today
+            appState.presentPaywall(headline: "Protect every Fajr.")
+        default:
+            break
+        }
+    }
+    #endif
 }
