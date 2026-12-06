@@ -71,12 +71,17 @@ public final class DailyPrayerLog {
 
 /// Computes current & longest Fajr streaks from local SwiftData logs.
 public enum StreakCalculator {
+    /// Computes the current Fajr streak. When `allowWeeklyFreeze` is `true` (FajrClub Pro),
+    /// up to 1 single-day missed Fajr gap within the past 7 days is automatically forgiven
+    /// so an exhausted morning never wipes out a month-long streak.
     public static func currentFajrStreak(
         logsByISO: [String: DailyPrayerLog],
         today: Date = .now,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        allowWeeklyFreeze: Bool = false
     ) -> Int {
         var streak = 0
+        var freezesRemaining = allowWeeklyFreeze ? 1 : 0
         var cursor = calendar.startOfDay(for: today)
 
         let todayISO = SharedAlarmStateStore.isoDayString(for: cursor)
@@ -88,12 +93,25 @@ public enum StreakCalculator {
             cursor = calendar.date(byAdding: .day, value: -1, to: cursor) ?? cursor
         }
 
+        var daysWalked = 0
         while true {
             let iso = SharedAlarmStateStore.isoDayString(for: cursor)
             if logsByISO[iso]?.fajrCompleted == true {
                 streak += 1
+                daysWalked += 1
                 guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
                 cursor = prev
+            } else if freezesRemaining > 0 && daysWalked < 7 {
+                // Only spend the freeze if the day before this gap actually had Fajr logged
+                guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+                let prevISO = SharedAlarmStateStore.isoDayString(for: prev)
+                if logsByISO[prevISO]?.fajrCompleted == true {
+                    freezesRemaining -= 1
+                    daysWalked += 1
+                    cursor = prev
+                } else {
+                    break
+                }
             } else {
                 break
             }
@@ -147,9 +165,15 @@ public struct UserPreferences: Codable, Hashable, Sendable {
     public var fajrAlarmOffsetMinutes: Int // e.g. 0 (at Adhan), -15 (15m before), +10 (10m after)
     public var suhoorAlarmEnabled: Bool
     public var suhoorOffsetMinutesBeforeFajr: Int // e.g. 45 min before Fajr
+    public var tahajjudAlarmEnabled: Bool
+    public var extraPrayerAlarms: Set<Prayer> // Pro Silent-Mode alarms for Dhuhr/Asr/Maghrib/Isha
+    public var prayerReminderNotifications: Set<Prayer> // Free local notification reminders
+    public var alarmTone: AlarmTone
     public var wakeMission: WakeMissionType
+    public var registeredBarcodeValue: String?
     public var failsafeReRingEnabled: Bool
     public var ramadanModeEnabled: Bool
+    public var streakFreezeEnabled: Bool
 
     public init(
         hasCompletedOnboarding: Bool = false,
@@ -164,9 +188,15 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         fajrAlarmOffsetMinutes: Int = 0,
         suhoorAlarmEnabled: Bool = false,
         suhoorOffsetMinutesBeforeFajr: Int = 45,
-        wakeMission: WakeMissionType = .morningDhikr,
-        failsafeReRingEnabled: Bool = true,
-        ramadanModeEnabled: Bool = true
+        tahajjudAlarmEnabled: Bool = false,
+        extraPrayerAlarms: Set<Prayer> = [],
+        prayerReminderNotifications: Set<Prayer> = [.fajr, .dhuhr, .asr, .maghrib, .isha],
+        alarmTone: AlarmTone = .dawnHorizon,
+        wakeMission: WakeMissionType = .tapAwake,
+        registeredBarcodeValue: String? = nil,
+        failsafeReRingEnabled: Bool = false,
+        ramadanModeEnabled: Bool = true,
+        streakFreezeEnabled: Bool = true
     ) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
         self.displayName = displayName
@@ -180,9 +210,41 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         self.fajrAlarmOffsetMinutes = fajrAlarmOffsetMinutes
         self.suhoorAlarmEnabled = suhoorAlarmEnabled
         self.suhoorOffsetMinutesBeforeFajr = suhoorOffsetMinutesBeforeFajr
+        self.tahajjudAlarmEnabled = tahajjudAlarmEnabled
+        self.extraPrayerAlarms = extraPrayerAlarms
+        self.prayerReminderNotifications = prayerReminderNotifications
+        self.alarmTone = alarmTone
         self.wakeMission = wakeMission
+        self.registeredBarcodeValue = registeredBarcodeValue
         self.failsafeReRingEnabled = failsafeReRingEnabled
         self.ramadanModeEnabled = ramadanModeEnabled
+        self.streakFreezeEnabled = streakFreezeEnabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? false
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? ""
+        wakeGoalDescription = try c.decodeIfPresent(String.self, forKey: .wakeGoalDescription) ?? "Pray Fajr consistently before sunrise"
+        calculationMethod = try c.decodeIfPresent(CalculationMethod.self, forKey: .calculationMethod) ?? .isna
+        asrMadhhab = try c.decodeIfPresent(AsrMadhhab.self, forKey: .asrMadhhab) ?? .shafi
+        highLatitudeRule = try c.decodeIfPresent(HighLatitudeRule.self, forKey: .highLatitudeRule) ?? .middleOfTheNight
+        adjustments = try c.decodeIfPresent(PrayerAdjustments.self, forKey: .adjustments) ?? .zero
+        manualLocation = try c.decodeIfPresent(PrayerLocation.self, forKey: .manualLocation)
+        fajrAlarmEnabled = try c.decodeIfPresent(Bool.self, forKey: .fajrAlarmEnabled) ?? true
+        fajrAlarmOffsetMinutes = try c.decodeIfPresent(Int.self, forKey: .fajrAlarmOffsetMinutes) ?? 0
+        suhoorAlarmEnabled = try c.decodeIfPresent(Bool.self, forKey: .suhoorAlarmEnabled) ?? false
+        suhoorOffsetMinutesBeforeFajr = try c.decodeIfPresent(Int.self, forKey: .suhoorOffsetMinutesBeforeFajr) ?? 45
+        tahajjudAlarmEnabled = try c.decodeIfPresent(Bool.self, forKey: .tahajjudAlarmEnabled) ?? false
+        extraPrayerAlarms = try c.decodeIfPresent(Set<Prayer>.self, forKey: .extraPrayerAlarms) ?? []
+        prayerReminderNotifications = try c.decodeIfPresent(Set<Prayer>.self, forKey: .prayerReminderNotifications)
+            ?? [.fajr, .dhuhr, .asr, .maghrib, .isha]
+        alarmTone = try c.decodeIfPresent(AlarmTone.self, forKey: .alarmTone) ?? .dawnHorizon
+        wakeMission = try c.decodeIfPresent(WakeMissionType.self, forKey: .wakeMission) ?? .tapAwake
+        registeredBarcodeValue = try c.decodeIfPresent(String.self, forKey: .registeredBarcodeValue)
+        failsafeReRingEnabled = try c.decodeIfPresent(Bool.self, forKey: .failsafeReRingEnabled) ?? false
+        ramadanModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .ramadanModeEnabled) ?? true
+        streakFreezeEnabled = try c.decodeIfPresent(Bool.self, forKey: .streakFreezeEnabled) ?? true
     }
 }
 

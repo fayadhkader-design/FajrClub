@@ -6,6 +6,8 @@ public struct FajrAlarmMetadata: AlarmMetadata, Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Hashable, Sendable {
         case fajr
         case suhoor
+        case tahajjud
+        case dailyPrayer
         case failsafeReRing
         case testFiveSecond
     }
