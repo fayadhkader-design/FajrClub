@@ -9,6 +9,9 @@ public struct FajrAlarmView: View {
 
     private let fajrOffsets = [-30, -15, -10, 0, 10, 15]
     private let suhoorOffsets = [30, 45, 60, 75]
+    private let preAdhanOptions = [0, 10, 15, 20]
+    private let lastCallOptions = [0, 15, 20, 30]
+    private let sleepCycleOptions = [4, 5, 6]
     private let nonFajrPrayers: [Prayer] = [.dhuhr, .asr, .maghrib, .isha]
 
     public init() {}
@@ -23,6 +26,7 @@ public struct FajrAlarmView: View {
         Form {
             nextFajrSection
             dawnScheduleSection(prefs: $bindableState.preferences)
+            bedtimeSection(prefs: $bindableState.preferences)
             dailyPrayersSection(prefs: $bindableState.preferences)
             alarmSoundSection(prefs: $bindableState.preferences)
             wakeMissionSection(prefs: $bindableState.preferences)
@@ -233,6 +237,75 @@ public struct FajrAlarmView: View {
         }
     }
 
+    // MARK: - Dynamic Bedtime Calculator
+
+    private func bedtimeSection(prefs: Binding<UserPreferences>) -> some View {
+        let nextFajrAlarm = appState.alarmService.nextArmedFajrTime
+            ?? appState.tomorrowSchedule.fajr.addingTimeInterval(Double(prefs.fajrAlarmOffsetMinutes.wrappedValue) * 60)
+        let idealBedtime = FajrBedtimeCalculator.bedtime(
+            forFajrAlarm: nextFajrAlarm,
+            cycles: prefs.sleepCycleGoal.wrappedValue
+        )
+
+        return Section {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recommended Bedtime")
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Text("For \(FajrDateFormatting.timeString(nextFajrAlarm)) Fajr (+15m wind-down)")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                Spacer()
+                Text(FajrDateFormatting.timeString(idealBedtime))
+                    .font(FajrType.metricValue)
+                    .foregroundStyle(FajrTheme.accent)
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            Picker("Sleep Target", selection: prefs.sleepCycleGoal) {
+                ForEach(sleepCycleOptions, id: \.self) { cycles in
+                    Text(sleepCycleLabel(cycles)).tag(cycles)
+                }
+            }
+            .onChange(of: prefs.sleepCycleGoal.wrappedValue) { _, newValue in
+                appState.focusShieldService.config.sleepCycleTarget = newValue
+                appState.syncFocusShield()
+                Task { await appState.syncNotifications() }
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            Toggle(isOn: prefs.bedtimeWindDownReminderEnabled) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bedtime Reminder")
+                    Text("Gentle alert 15 min before bedtime")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+            }
+            .tint(FajrTheme.accent)
+            .onChange(of: prefs.bedtimeWindDownReminderEnabled.wrappedValue) { _, newValue in
+                Task {
+                    if newValue && !appState.notificationService.isAuthorized {
+                        _ = await appState.notificationService.requestAuthorization()
+                    }
+                    await appState.syncNotifications()
+                }
+            }
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            Text("Bedtime for Fajr")
+        }
+    }
+
+    private func sleepCycleLabel(_ cycles: Int) -> String {
+        switch cycles {
+        case 4: "6 hours (4 cycles)"
+        case 6: "9 hours (6 cycles)"
+        default: "7.5 hours (5 cycles)"
+        }
+    }
+
     // MARK: - Daily Prayer Alerts & Alarms
 
     private func dailyPrayersSection(prefs: Binding<UserPreferences>) -> some View {
@@ -334,8 +407,44 @@ public struct FajrAlarmView: View {
             }
             .padding(.vertical, 4)
             .listRowBackground(FajrTheme.surface)
+
+            Picker("Pre-Prayer Reminder", selection: prefs.preAdhanLeadMinutes) {
+                ForEach(preAdhanOptions, id: \.self) { mins in
+                    Text(mins == 0 ? "Off" : "\(mins) min before").tag(mins)
+                }
+            }
+            .onChange(of: prefs.preAdhanLeadMinutes.wrappedValue) { _, _ in
+                Task { await appState.syncNotifications() }
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            Picker("Fajr Last Call", selection: prefs.preSunriseLastCallMinutes) {
+                ForEach(lastCallOptions, id: \.self) { mins in
+                    Text(mins == 0 ? "Off" : "\(mins) min before Sunrise").tag(mins)
+                }
+            }
+            .onChange(of: prefs.preSunriseLastCallMinutes.wrappedValue) { _, _ in
+                Task { await appState.syncNotifications() }
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            Toggle(isOn: prefs.silentPrayerBanners) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Silent Banners Only")
+                    Text("Show prayer reminders without sound")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+            }
+            .tint(FajrTheme.sage)
+            .onChange(of: prefs.silentPrayerBanners.wrappedValue) { _, _ in
+                Task { await appState.syncNotifications() }
+            }
+            .listRowBackground(FajrTheme.surface)
         } header: {
             Text("All 5 Prayers")
+        } footer: {
+            Text("Fajr Last Call cancels automatically once you log Fajr or finish your Wake Mission.")
         }
     }
 
