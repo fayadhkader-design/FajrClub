@@ -3,29 +3,31 @@ import SwiftUI
 import WidgetKit
 
 struct FajrLiveActivityWidget: Widget {
-    private let obsidian = Color(red: 0.035, green: 0.047, blue: 0.071)
-    private let gold = Color(red: 0.898, green: 0.663, blue: 0.322)
-    private let emerald = Color(red: 0.204, green: 0.827, blue: 0.600)
+    private let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
+    private let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+    private let sage = Color(red: 0.345, green: 0.659, blue: 0.510)
+    private let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+    private let secondaryInk = Color(red: 0.647, green: 0.631, blue: 0.604)
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FajrActivityAttributes.self) { context in
-            // Lock Screen / StandBy Banner
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     HStack(spacing: 6) {
                         Image(systemName: context.state.nextPrayerSymbol)
-                            .foregroundStyle(gold)
+                            .font(.subheadline)
+                            .foregroundStyle(copper)
                         Text(context.state.nextPrayerName)
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .foregroundStyle(.white)
+                            .font(.system(.headline, design: .serif, weight: .semibold))
+                            .foregroundStyle(ink)
                         Text(context.state.nextPrayerArabic)
                             .font(.subheadline)
-                            .foregroundStyle(gold.opacity(0.85))
+                            .foregroundStyle(secondaryInk)
                     }
                     Spacer()
                     Text(context.state.nextPrayerTime, style: .timer)
-                        .font(.system(.title3, design: .monospaced, weight: .bold))
-                        .foregroundStyle(gold)
+                        .font(.title3.weight(.light).monospacedDigit())
+                        .foregroundStyle(copper)
                         .multilineTextAlignment(.trailing)
                 }
 
@@ -33,13 +35,13 @@ struct FajrLiveActivityWidget: Widget {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(context.state.ramadanPhaseLabel)
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(emerald)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(sage)
                             Spacer()
                             if let day = context.state.ramadanDayNumber {
                                 Text("Ramadan Day \(day)")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.75))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(secondaryInk)
                             }
                         }
                         let safeStart = context.state.ramadanWindowStart
@@ -48,51 +50,57 @@ struct FajrLiveActivityWidget: Widget {
                             timerInterval: safeStart...safeEnd,
                             countsDown: false
                         )
-                        .tint(emerald)
+                        .tint(sage)
                         .labelsHidden()
                     }
                 }
 
                 HStack {
-                    Text("\(context.attributes.cityName) • \(context.attributes.calculationMethodShortName)")
+                    Text("\(context.attributes.cityName) · \(context.attributes.calculationMethodShortName)")
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(secondaryInk)
                     Spacer()
-                    Label("\(context.state.fajrStreak)d Fajr", systemImage: "flame.fill")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(gold)
+                    HStack(spacing: 4) {
+                        Image(systemName: "flame")
+                            .font(.caption2)
+                            .foregroundStyle(copper)
+                        Text("\(context.state.fajrStreak)d Fajr")
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(ink)
+                    }
                 }
             }
             .padding(16)
-            .activityBackgroundTint(obsidian)
-            .activitySystemActionForegroundColor(gold)
+            .activityBackgroundTint(canvas)
+            .activitySystemActionForegroundColor(copper)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 5) {
                         Image(systemName: context.state.nextPrayerSymbol)
-                            .foregroundStyle(gold)
+                            .font(.subheadline)
+                            .foregroundStyle(copper)
                         Text(context.state.nextPrayerName)
-                            .font(.headline)
-                            .foregroundStyle(.white)
+                            .font(.system(.headline, design: .serif, weight: .semibold))
+                            .foregroundStyle(ink)
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.nextPrayerTime, style: .timer)
-                        .font(.system(.headline, design: .monospaced, weight: .bold))
-                        .foregroundStyle(gold)
+                        .font(.headline.weight(.medium).monospacedDigit())
+                        .foregroundStyle(copper)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         if context.state.ramadanModeEnabled {
                             HStack {
                                 Text(context.state.ramadanPhaseLabel)
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(emerald)
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(sage)
                                 Spacer()
                                 Text(context.state.ramadanWindowEnd.formatted(date: .omitted, time: .shortened))
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.white.opacity(0.75))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(secondaryInk)
                             }
                             let safeStart = context.state.ramadanWindowStart
                             let safeEnd = max(safeStart.addingTimeInterval(60), context.state.ramadanWindowEnd)
@@ -100,34 +108,39 @@ struct FajrLiveActivityWidget: Widget {
                                 timerInterval: safeStart...safeEnd,
                                 countsDown: false
                             )
-                            .tint(emerald)
+                            .tint(sage)
                             .labelsHidden()
                         }
                         HStack {
                             Text(context.attributes.cityName)
                                 .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.65))
+                                .foregroundStyle(secondaryInk)
                             Spacer()
-                            Label("\(context.state.fajrStreak)d streak", systemImage: "flame.fill")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(gold)
+                            HStack(spacing: 4) {
+                                Image(systemName: "flame")
+                                    .font(.caption2)
+                                    .foregroundStyle(copper)
+                                Text("\(context.state.fajrStreak)d")
+                                    .font(.caption2.weight(.medium).monospacedDigit())
+                                    .foregroundStyle(ink)
+                            }
                         }
                     }
                 }
             } compactLeading: {
                 Image(systemName: context.state.nextPrayerSymbol)
-                    .foregroundStyle(gold)
+                    .foregroundStyle(copper)
             } compactTrailing: {
                 Text(context.state.nextPrayerTime, style: .timer)
-                    .font(.system(.caption2, design: .monospaced, weight: .bold))
-                    .foregroundStyle(gold)
+                    .font(.caption2.weight(.medium).monospacedDigit())
+                    .foregroundStyle(copper)
                     .frame(maxWidth: 58)
             } minimal: {
-                Image(systemName: "moon.stars.fill")
-                    .foregroundStyle(gold)
+                Image(systemName: "sunrise")
+                    .foregroundStyle(copper)
             }
             .widgetURL(AppConstants.DeepLink.alarmTabURL)
-            .keylineTint(gold)
+            .keylineTint(copper)
         }
     }
 }

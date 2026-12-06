@@ -104,15 +104,15 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
         SharedAlarmStateStore.activeFailsafeAlarmID = failsafeID
 
         let wakeButton = AlarmButton(
-            text: "Start Mission",
-            textColor: Color(red: 0.035, green: 0.047, blue: 0.071),
+            text: "Open Mission",
+            textColor: Color(red: 0.043, green: 0.043, blue: 0.051),
             systemImageName: mission.sfSymbol
         )
 
         let alertPresentation: AlarmPresentation.Alert
         if #available(iOS 26.1, *) {
             alertPresentation = AlarmPresentation.Alert(
-                title: "Fajr Failsafe — Finish Wake Mission",
+                title: "Fajr · Finish Wake Mission",
                 secondaryButton: wakeButton,
                 secondaryButtonBehavior: .custom
             )
@@ -120,10 +120,10 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
             let legacyStop = AlarmButton(
                 text: "Stop",
                 textColor: .white,
-                systemImageName: "xmark.circle.fill"
+                systemImageName: "xmark.circle"
             )
             alertPresentation = AlarmPresentation.Alert(
-                title: "Fajr Failsafe — Finish Wake Mission",
+                title: "Fajr · Finish Wake Mission",
                 stopButton: legacyStop,
                 secondaryButton: wakeButton,
                 secondaryButtonBehavior: .custom
@@ -131,7 +131,7 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
         }
 
         let countdownPresentation = AlarmPresentation.Countdown(
-            title: "Re-ringing in 30s — Complete Wake Mission"
+            title: "Re-ringing in 30s"
         )
 
         let presentation = AlarmPresentation(
@@ -150,7 +150,7 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
         let attributes = AlarmAttributes<FajrAlarmMetadata>(
             presentation: presentation,
             metadata: metadata,
-            tintColor: Color(red: 0.898, green: 0.663, blue: 0.322)
+            tintColor: Color(red: 0.875, green: 0.627, blue: 0.369)
         )
 
         let failsafeSound: AlertConfiguration.AlertSound = {

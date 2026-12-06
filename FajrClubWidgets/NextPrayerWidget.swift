@@ -29,7 +29,6 @@ struct NextPrayerTimelineProvider: TimelineProvider {
             entries.append(NextPrayerTimelineEntry(date: prayerEntry.time.addingTimeInterval(5), snapshot: snapshot))
         }
 
-        // Schedule a fresh rollover entry just after local midnight so widgets never go stale
         if let nextMidnight = Calendar.current.nextDate(
             after: now,
             matching: DateComponents(hour: 0, minute: 0, second: 10),
@@ -49,9 +48,12 @@ struct NextPrayerWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: NextPrayerTimelineEntry
 
-    private var obsidian: Color { Color(red: 0.035, green: 0.047, blue: 0.071) }
-    private var gold: Color { Color(red: 0.898, green: 0.663, blue: 0.322) }
-    private var emerald: Color { Color(red: 0.204, green: 0.827, blue: 0.600) }
+    private let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
+    private let surface = Color(red: 0.098, green: 0.098, blue: 0.112)
+    private let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+    private let sage = Color(red: 0.345, green: 0.659, blue: 0.510)
+    private let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+    private let secondaryInk = Color(red: 0.647, green: 0.631, blue: 0.604)
 
     var body: some View {
         let next = entry.snapshot.nextPrayerEntry(after: entry.date)
@@ -63,12 +65,16 @@ struct NextPrayerWidgetView: View {
                 VStack(spacing: 1) {
                     Image(systemName: next.prayer.sfSymbol)
                         .font(.caption2)
-                    Text(next.prayer.displayName.prefix(4))
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                    Text(next.prayer.displayName)
+                        .font(.caption2.weight(.semibold))
+                        .minimumScaleFactor(0.75)
+                        .lineLimit(1)
                     Text(next.time, style: .time)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(.caption2.monospacedDigit())
                         .minimumScaleFactor(0.7)
+                        .lineLimit(1)
                 }
+                .padding(.horizontal, 4)
             }
             .containerBackground(for: .widget) { Color.clear }
 
@@ -76,45 +82,54 @@ struct NextPrayerWidgetView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Image(systemName: next.prayer.sfSymbol)
-                    Text("\(next.prayer.displayName) • \(next.time.formatted(date: .omitted, time: .shortened))")
-                        .font(.caption.weight(.bold))
+                        .font(.caption)
+                    Text("\(next.prayer.displayName) · \(next.time.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .lineLimit(1)
                 }
                 Text(next.time, style: .timer)
-                    .font(.system(.title3, design: .monospaced, weight: .bold))
-                Text("🔥 \(entry.snapshot.fajrStreak)d Fajr • \(entry.snapshot.schedule.location.cityName)")
-                    .font(.caption2)
-                    .lineLimit(1)
+                    .font(.title3.weight(.medium).monospacedDigit())
+                HStack(spacing: 4) {
+                    Image(systemName: "flame")
+                        .font(.caption2)
+                    Text("\(entry.snapshot.fajrStreak)d · \(entry.snapshot.schedule.location.cityName)")
+                        .font(.caption2.monospacedDigit())
+                        .lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .containerBackground(for: .widget) { Color.clear }
 
         case .systemMedium:
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 6) {
                             Image(systemName: next.prayer.sfSymbol)
-                                .foregroundStyle(gold)
-                            Text("NEXT: \(next.prayer.displayName.uppercased())")
-                                .font(.caption2.weight(.heavy))
-                                .foregroundStyle(gold)
+                                .font(.footnote)
+                                .foregroundStyle(copper)
+                            Text(next.prayer.displayName)
+                                .font(.system(.headline, design: .serif, weight: .semibold))
+                                .foregroundStyle(ink)
                         }
                         Text(next.time, style: .timer)
-                            .font(.system(size: 24, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.white)
+                            .font(.title2.weight(.light).monospacedDigit())
+                            .foregroundStyle(copper)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 3) {
-                        Label("\(entry.snapshot.fajrStreak)d Fajr", systemImage: "flame.fill")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(gold)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(gold.opacity(0.16))
-                            .clipShape(Capsule())
+                        HStack(spacing: 4) {
+                            Image(systemName: "flame")
+                                .font(.caption2)
+                                .foregroundStyle(copper)
+                            Text("\(entry.snapshot.fajrStreak)d Fajr")
+                                .font(.caption.weight(.medium).monospacedDigit())
+                                .foregroundStyle(ink)
+                        }
                         Text(entry.snapshot.schedule.location.cityName)
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(secondaryInk)
+                            .lineLimit(1)
                     }
                 }
 
@@ -123,71 +138,68 @@ struct NextPrayerWidgetView: View {
                         let isNext = prayerEntry.prayer == next.prayer
                         let isDone = entry.snapshot.completedPrayersToday.contains(prayerEntry.prayer)
                         VStack(spacing: 3) {
-                            Text(prayerEntry.prayer.displayName.prefix(3))
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(isNext ? obsidian : (isDone ? emerald : .white.opacity(0.65)))
-                            Text(prayerEntry.time.formatted(date: .omitted, time: .shortened))
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .foregroundStyle(isNext ? obsidian : .white)
+                            Text(prayerEntry.prayer.displayName)
+                                .font(.caption2.weight(isNext ? .semibold : .regular))
+                                .foregroundStyle(isNext ? canvas : (isDone ? sage : secondaryInk))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
+                            Text(prayerEntry.time.formatted(date: .omitted, time: .shortened))
+                                .font(.caption2.weight(.medium).monospacedDigit())
+                                .foregroundStyle(isNext ? canvas : ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
+                        .padding(.horizontal, 2)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(isNext ? gold : Color.white.opacity(0.07))
+                                .fill(isNext ? copper : surface)
                         )
                     }
                 }
             }
             .padding(14)
-            .containerBackground(for: .widget) {
-                LinearGradient(
-                    colors: [Color(red: 0.08, green: 0.10, blue: 0.15), obsidian],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            }
+            .containerBackground(for: .widget) { canvas }
 
         default: // .systemSmall
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Image(systemName: next.prayer.sfSymbol)
-                        .foregroundStyle(gold)
+                        .font(.footnote)
+                        .foregroundStyle(copper)
                     Spacer()
-                    Label("\(entry.snapshot.fajrStreak)d", systemImage: "flame.fill")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(gold)
+                    HStack(spacing: 3) {
+                        Image(systemName: "flame")
+                            .font(.caption2)
+                            .foregroundStyle(copper)
+                        Text("\(entry.snapshot.fajrStreak)d")
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(secondaryInk)
+                    }
                 }
 
                 Spacer(minLength: 0)
 
                 Text(next.prayer.displayName)
-                    .font(.system(.title3, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(.title3, design: .serif, weight: .semibold))
+                    .foregroundStyle(ink)
 
                 Text(next.time.formatted(date: .omitted, time: .shortened))
-                    .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                    .foregroundStyle(gold)
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(copper)
 
                 Text(next.time, style: .timer)
-                    .font(.system(.caption, design: .monospaced, weight: .semibold))
-                    .foregroundStyle(emerald)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(secondaryInk)
 
                 Text(entry.snapshot.schedule.location.cityName)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(.caption2)
+                    .foregroundStyle(secondaryInk.opacity(0.8))
                     .lineLimit(1)
             }
             .padding(14)
-            .containerBackground(for: .widget) {
-                LinearGradient(
-                    colors: [Color(red: 0.09, green: 0.11, blue: 0.17), obsidian],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            }
+            .containerBackground(for: .widget) { canvas }
         }
     }
 }
@@ -199,8 +211,8 @@ struct NextPrayerWidget: Widget {
         StaticConfiguration(kind: kind, provider: NextPrayerTimelineProvider()) { entry in
             NextPrayerWidgetView(entry: entry)
         }
-        .configurationDisplayName("Next Prayer & Fajr Streak")
-        .description("Live 100% on-device countdown to the next Salah and your daily Fajr streak.")
+        .configurationDisplayName("Next Prayer")
+        .description("Countdown to the next prayer and your daily Fajr streak.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }
