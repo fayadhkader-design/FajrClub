@@ -125,6 +125,12 @@ final class FocusShieldAndProTests: XCTestCase {
         XCTAssertTrue(decoded.extraPrayerAlarms.isEmpty)
         XCTAssertEqual(decoded.prayerReminderNotifications, Set(Prayer.allCases))
         XCTAssertTrue(decoded.streakFreezeEnabled)
+        XCTAssertFalse(decoded.excusedModeEnabled)
+        XCTAssertTrue(decoded.pauseAlarmsWhenExcused)
+        XCTAssertEqual(decoded.sleepCycleGoal, 5)
+        XCTAssertEqual(decoded.preSunriseLastCallMinutes, 15)
+        XCTAssertEqual(decoded.preAdhanLeadMinutes, 0)
+        XCTAssertFalse(decoded.silentPrayerBanners)
     }
 
     func testBarcodeMissionAndCustomTonesMetadata() {
@@ -133,5 +139,90 @@ final class FocusShieldAndProTests: XCTestCase {
         XCTAssertNil(AlarmTone.systemDefault.bundledResourceName)
         XCTAssertEqual(AlarmTone.dawnHorizon.bundledResourceName, "dawn_horizon.caf")
         XCTAssertEqual(AlarmTone.fajrBell.bundledResourceName, "fajr_bell.caf")
+    }
+
+    func testStreakCalculatorBridgesExcusedDaysWithoutBreakingOrIncrementing() {
+        let cal = Calendar(identifier: .gregorian)
+        let today = cal.date(from: DateComponents(year: 2027, month: 2, day: 20, hour: 9))!
+
+        func dayISO(_ offset: Int) -> String {
+            let d = cal.date(byAdding: .day, value: offset, to: today)!
+            return SharedAlarmStateStore.isoDayString(for: d)
+        }
+
+        // Logged today & yesterday, EXCUSED for 4 consecutive days (-2..-5), logged -6 & -7
+        let logList = [
+            DailyPrayerLog(dateISO: dayISO(0), fajrCompleted: true),
+            DailyPrayerLog(dateISO: dayISO(-1), fajrCompleted: true),
+            DailyPrayerLog(dateISO: dayISO(-2), isExcused: true),
+            DailyPrayerLog(dateISO: dayISO(-3), isExcused: true),
+            DailyPrayerLog(dateISO: dayISO(-4), isExcused: true),
+            DailyPrayerLog(dateISO: dayISO(-5), isExcused: true),
+            DailyPrayerLog(dateISO: dayISO(-6), fajrCompleted: true),
+            DailyPrayerLog(dateISO: dayISO(-7), fajrCompleted: true)
+        ]
+        let map = Dictionary(uniqueKeysWithValues: logList.map { ($0.dateISO, $0) })
+
+        // Free mode (no weekly freeze): excused days still bridge cleanly -> 4 completed days
+        XCTAssertEqual(
+            StreakCalculator.currentFajrStreak(logsByISO: map, today: today, calendar: cal, allowWeeklyFreeze: false),
+            4
+        )
+        XCTAssertEqual(StreakCalculator.longestFajrStreak(logs: logList), 4)
+    }
+
+    func testFajrBedtimeCalculatorSleepCycleMath() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let fajr5AM = cal.date(from: DateComponents(year: 2027, month: 2, day: 10, hour: 5, minute: 0))!
+
+        // 5 cycles (450 min) + 15 min buffer = 465 min before 5:00 AM = 9:15 PM previous evening
+        let fiveCycles = FajrBedtimeCalculator.bedtime(forFajrAlarm: fajr5AM, cycles: 5, windDownBufferMinutes: 15)
+        let comps = cal.dateComponents([.day, .hour, .minute], from: fiveCycles)
+        XCTAssertEqual(comps.day, 9)
+        XCTAssertEqual(comps.hour, 21)
+        XCTAssertEqual(comps.minute, 15)
+
+        let options = FajrBedtimeCalculator.options(forFajrAlarm: fajr5AM)
+        XCTAssertEqual(options.map(\.cycles), [6, 5, 4])
+    }
+
+    func testIslamicCalendarHelperHijriFridayAndSunnahFasts() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+
+        // Friday, Dec 11, 2026
+        let friday = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 12))!
+        XCTAssertTrue(IslamicCalendarHelper.isFriday(friday, timeZone: cal.timeZone))
+
+        // Monday, Dec 7, 2026 -> Sunnah Fast
+        let monday = cal.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 12))!
+        XCTAssertFalse(IslamicCalendarHelper.isFriday(monday, timeZone: cal.timeZone))
+        XCTAssertNotNil(IslamicCalendarHelper.sunnahFastReason(for: monday, timeZone: cal.timeZone))
+
+        // Hijri offset shifts formatted date cleanly
+        let d0 = IslamicCalendarHelper.hijriDateString(for: monday, dayOffset: 0, timeZone: cal.timeZone)
+        let d1 = IslamicCalendarHelper.hijriDateString(for: monday, dayOffset: 1, timeZone: cal.timeZone)
+        XCTAssertNotEqual(d0, d1)
+    }
+
+    func testFocusShieldConfigBackwardsCompatibleDecode() throws {
+        let legacyJSON = """
+        {
+            "bedtimeShieldEnabled": true,
+            "bedtimeHour": 22,
+            "bedtimeMinute": 30,
+            "salahWindowEnabled": false,
+            "salahWindowMinutes": 15,
+            "shieldedPrayers": ["fajr"],
+            "strictPartnerUnlockEnabled": false,
+            "partnerPairingSeed": "ABC234"
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(FocusShieldConfig.self, from: legacyJSON)
+        XCTAssertTrue(decoded.bedtimeShieldEnabled)
+        XCTAssertEqual(decoded.bedtimeHour, 22)
+        XCTAssertFalse(decoded.syncBedtimeToFajr)
+        XCTAssertEqual(decoded.sleepCycleTarget, 5)
     }
 }
