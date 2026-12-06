@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """
 Deterministic generator for FajrClub.xcodeproj (Xcode 26 / iOS 26.0+ SwiftUI).
-Creates:
+Creates all 6 native targets:
   - FajrClub (Main iOS App target)
   - FajrClubWidgets (WidgetKit + ActivityKit + AlarmKit Live Activities extension)
+  - FajrClubMonitor (DeviceActivityMonitor Screen Time extension)
+  - FajrClubShieldConfig (ManagedSettingsUI ShieldConfiguration extension)
+  - FajrClubShieldAction (ManagedSettings ShieldAction extension)
   - FajrClubTests (XCTest unit test target)
   - Shared scheme `FajrClub` with `FajrClub.storekit` attached for local StoreKit 2 testing.
 """
@@ -11,7 +14,6 @@ Creates:
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,22 +48,64 @@ def file_type_for(path: str) -> str:
         return "text"
     if path.endswith(".sql"):
         return "sourcecode.sql"
+    if path.endswith(".caf"):
+        return "audio.caf"
     return "text"
 
 
-def collect_swift_files(rel_dir: str) -> list[str]:
+def collect_files(rel_dir: str, pattern: str) -> list[str]:
     base = ROOT / rel_dir
-    files = []
-    for p in sorted(base.rglob("*.swift")):
-        files.append(p.relative_to(ROOT).as_posix())
-    return files
+    if not base.exists():
+        return []
+    return [p.relative_to(ROOT).as_posix() for p in sorted(base.rglob(pattern))]
 
 
 def generate() -> None:
-    shared_swift = collect_swift_files("Shared")
-    app_swift = collect_swift_files("FajrClub")
-    widget_swift = collect_swift_files("FajrClubWidgets")
-    test_swift = collect_swift_files("FajrClubTests")
+    shared_swift = collect_files("Shared", "*.swift")
+    shared_shield_swift = collect_files("SharedShield", "*.swift")
+    app_swift = collect_files("FajrClub", "*.swift")
+    test_swift = collect_files("FajrClubTests", "*.swift")
+    sound_resources = collect_files("FajrClub/Resources/Sounds", "*.caf")
+
+    shield_base_shared = [
+        "Shared/AppConstants.swift",
+        "Shared/PrayerModels.swift",
+    ] + shared_shield_swift
+
+    extensions = [
+        {
+            "name": "FajrClubWidgets",
+            "bundle_suffix": ".widgets",
+            "sources": shared_swift + collect_files("FajrClubWidgets", "*.swift"),
+            "resources": ["FajrClubWidgets/PrivacyInfo.xcprivacy"],
+            "info_plist": "FajrClubWidgets/Info.plist",
+            "entitlements": "FajrClubWidgets/FajrClubWidgets.entitlements",
+        },
+        {
+            "name": "FajrClubMonitor",
+            "bundle_suffix": ".monitor",
+            "sources": shield_base_shared + collect_files("FajrClubMonitor", "*.swift"),
+            "resources": ["FajrClubMonitor/PrivacyInfo.xcprivacy"],
+            "info_plist": "FajrClubMonitor/Info.plist",
+            "entitlements": "FajrClubMonitor/FajrClubMonitor.entitlements",
+        },
+        {
+            "name": "FajrClubShieldConfig",
+            "bundle_suffix": ".shield-config",
+            "sources": shield_base_shared + collect_files("FajrClubShieldConfig", "*.swift"),
+            "resources": ["FajrClubShieldConfig/PrivacyInfo.xcprivacy"],
+            "info_plist": "FajrClubShieldConfig/Info.plist",
+            "entitlements": "FajrClubShieldConfig/FajrClubShieldConfig.entitlements",
+        },
+        {
+            "name": "FajrClubShieldAction",
+            "bundle_suffix": ".shield-action",
+            "sources": shield_base_shared + collect_files("FajrClubShieldAction", "*.swift"),
+            "resources": ["FajrClubShieldAction/PrivacyInfo.xcprivacy"],
+            "info_plist": "FajrClubShieldAction/Info.plist",
+            "entitlements": "FajrClubShieldAction/FajrClubShieldAction.entitlements",
+        },
+    ]
 
     config_files = [
         "Config/Base.xcconfig",
@@ -70,36 +114,33 @@ def generate() -> None:
     app_resources = [
         "FajrClub/Resources/Assets.xcassets",
         "FajrClub/Resources/PrivacyInfo.xcprivacy",
-    ]
+    ] + sound_resources
     app_support_files = [
         "FajrClub/Resources/Info.plist",
         "FajrClub/Resources/FajrClub.entitlements",
         "FajrClub/Resources/FajrClub.storekit",
-    ]
-    widget_resources = [
-        "FajrClubWidgets/PrivacyInfo.xcprivacy",
-    ]
-    widget_support_files = [
-        "FajrClubWidgets/Info.plist",
-        "FajrClubWidgets/FajrClubWidgets.entitlements",
     ]
     extra_files = [
         "supabase/schema.sql",
         "project.yml",
     ]
 
-    all_file_paths = sorted(set(
+    all_file_paths_set = set(
         shared_swift
+        + shared_shield_swift
         + app_swift
-        + widget_swift
         + test_swift
         + config_files
         + app_resources
         + app_support_files
-        + widget_resources
-        + widget_support_files
         + extra_files
-    ))
+    )
+    for ext in extensions:
+        all_file_paths_set.update(ext["sources"])
+        all_file_paths_set.update(ext["resources"])
+        all_file_paths_set.add(ext["info_plist"])
+        all_file_paths_set.add(ext["entitlements"])
+    all_file_paths = sorted(all_file_paths_set)
 
     # Core object IDs
     project_id = uid("project:FajrClub")
@@ -107,48 +148,50 @@ def generate() -> None:
     products_group_id = uid("group:Products")
 
     app_product_id = uid("product:FajrClub.app")
-    widget_product_id = uid("product:FajrClubWidgets.appex")
     test_product_id = uid("product:FajrClubTests.xctest")
 
     app_target_id = uid("target:FajrClub")
-    widget_target_id = uid("target:FajrClubWidgets")
     test_target_id = uid("target:FajrClubTests")
 
     project_cfg_list_id = uid("cfglist:project")
     app_cfg_list_id = uid("cfglist:FajrClub")
-    widget_cfg_list_id = uid("cfglist:FajrClubWidgets")
     test_cfg_list_id = uid("cfglist:FajrClubTests")
 
     project_debug_id = uid("cfg:project:Debug")
     project_release_id = uid("cfg:project:Release")
     app_debug_id = uid("cfg:FajrClub:Debug")
     app_release_id = uid("cfg:FajrClub:Release")
-    widget_debug_id = uid("cfg:FajrClubWidgets:Debug")
-    widget_release_id = uid("cfg:FajrClubWidgets:Release")
     test_debug_id = uid("cfg:FajrClubTests:Debug")
     test_release_id = uid("cfg:FajrClubTests:Release")
 
     base_xcconfig_ref = uid("fileref:Config/Base.xcconfig")
 
-    # Build phases
     app_sources_phase = uid("phase:FajrClub:Sources")
     app_frameworks_phase = uid("phase:FajrClub:Frameworks")
     app_resources_phase = uid("phase:FajrClub:Resources")
     app_embed_ext_phase = uid("phase:FajrClub:EmbedExtensions")
 
-    widget_sources_phase = uid("phase:FajrClubWidgets:Sources")
-    widget_frameworks_phase = uid("phase:FajrClubWidgets:Frameworks")
-    widget_resources_phase = uid("phase:FajrClubWidgets:Resources")
-
     test_sources_phase = uid("phase:FajrClubTests:Sources")
     test_frameworks_phase = uid("phase:FajrClubTests:Frameworks")
     test_resources_phase = uid("phase:FajrClubTests:Resources")
 
-    # Target dependencies
-    widget_proxy_id = uid("proxy:FajrClubWidgets")
-    app_dep_widget_id = uid("dep:FajrClub->FajrClubWidgets")
     app_proxy_id = uid("proxy:FajrClub")
     test_dep_app_id = uid("dep:FajrClubTests->FajrClub")
+
+    # Build extension IDs
+    for ext in extensions:
+        name = ext["name"]
+        ext["product_id"] = uid(f"product:{name}.appex")
+        ext["target_id"] = uid(f"target:{name}")
+        ext["cfg_list_id"] = uid(f"cfglist:{name}")
+        ext["debug_id"] = uid(f"cfg:{name}:Debug")
+        ext["release_id"] = uid(f"cfg:{name}:Release")
+        ext["sources_phase"] = uid(f"phase:{name}:Sources")
+        ext["frameworks_phase"] = uid(f"phase:{name}:Frameworks")
+        ext["resources_phase"] = uid(f"phase:{name}:Resources")
+        ext["proxy_id"] = uid(f"proxy:{name}")
+        ext["dep_id"] = uid(f"dep:FajrClub->{name}")
+        ext["embed_bf_id"] = uid(f"bf:FajrClub:Embed:{name}.appex")
 
     # Build files
     build_files: list[tuple[str, str, str, str | None]] = []
@@ -159,18 +202,23 @@ def generate() -> None:
         build_files.append((bf_id, ref_id, Path(rel_path).name, extra_settings))
         return bf_id
 
-    app_source_bfs = [add_build_file("FajrClub", p) for p in (shared_swift + app_swift)]
+    app_source_bfs = [add_build_file("FajrClub", p) for p in (shared_swift + shared_shield_swift + app_swift)]
     app_resource_bfs = [add_build_file("FajrClub", p) for p in app_resources]
 
-    embed_widget_bf = uid("bf:FajrClub:Embed:FajrClubWidgets.appex")
-    build_files.append((embed_widget_bf, widget_product_id, "FajrClubWidgets.appex", "settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; "))
-
-    widget_source_bfs = [add_build_file("FajrClubWidgets", p) for p in (shared_swift + widget_swift)]
-    widget_resource_bfs = [add_build_file("FajrClubWidgets", p) for p in widget_resources]
+    for ext in extensions:
+        name = ext["name"]
+        build_files.append((
+            ext["embed_bf_id"],
+            ext["product_id"],
+            f"{name}.appex",
+            "settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; ",
+        ))
+        ext["source_bfs"] = [add_build_file(name, p) for p in ext["sources"]]
+        ext["resource_bfs"] = [add_build_file(name, p) for p in ext["resources"]]
 
     test_source_bfs = [add_build_file("FajrClubTests", p) for p in test_swift]
 
-    # Build nested PBXGroup tree matching directory structure
+    # Build nested PBXGroup tree
     groups: dict[str, dict] = {"": {"id": main_group_id, "name": None, "subdirs": set(), "files": []}}
     for rel_path in all_file_paths:
         parts = Path(rel_path).parts
@@ -203,15 +251,16 @@ def generate() -> None:
 
     # PBXContainerItemProxy
     lines.append("/* Begin PBXContainerItemProxy section */")
-    lines.append(
-        f"\t\t{widget_proxy_id} /* PBXContainerItemProxy */ = {{\n"
-        f"\t\t\tisa = PBXContainerItemProxy;\n"
-        f"\t\t\tcontainerPortal = {project_id} /* Project object */;\n"
-        f"\t\t\tproxyType = 1;\n"
-        f"\t\t\tremoteGlobalIDString = {widget_target_id};\n"
-        f"\t\t\tremoteInfo = FajrClubWidgets;\n"
-        f"\t\t}};"
-    )
+    for ext in extensions:
+        lines.append(
+            f"\t\t{ext['proxy_id']} /* PBXContainerItemProxy */ = {{\n"
+            f"\t\t\tisa = PBXContainerItemProxy;\n"
+            f"\t\t\tcontainerPortal = {project_id} /* Project object */;\n"
+            f"\t\t\tproxyType = 1;\n"
+            f"\t\t\tremoteGlobalIDString = {ext['target_id']};\n"
+            f"\t\t\tremoteInfo = {ext['name']};\n"
+            f"\t\t}};"
+        )
     lines.append(
         f"\t\t{app_proxy_id} /* PBXContainerItemProxy */ = {{\n"
         f"\t\t\tisa = PBXContainerItemProxy;\n"
@@ -225,6 +274,10 @@ def generate() -> None:
     lines.append("")
 
     # PBXCopyFilesBuildPhase (Embed Foundation Extensions)
+    embed_lines = "\n".join(
+        f"\t\t\t\t{ext['embed_bf_id']} /* {ext['name']}.appex in Embed Foundation Extensions */,"
+        for ext in extensions
+    )
     lines.append("/* Begin PBXCopyFilesBuildPhase section */")
     lines.append(
         f"\t\t{app_embed_ext_phase} /* Embed Foundation Extensions */ = {{\n"
@@ -233,7 +286,7 @@ def generate() -> None:
         f"\t\t\tdstPath = \"\";\n"
         f"\t\t\tdstSubfolderSpec = 13;\n"
         f"\t\t\tfiles = (\n"
-        f"\t\t\t\t{embed_widget_bf} /* FajrClubWidgets.appex in Embed Foundation Extensions */,\n"
+        f"{embed_lines}\n"
         f"\t\t\t);\n"
         f"\t\t\tname = \"Embed Foundation Extensions\";\n"
         f"\t\t\trunOnlyForDeploymentPostprocessing = 0;\n"
@@ -256,10 +309,12 @@ def generate() -> None:
         f"\t\t{app_product_id} /* FajrClub.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; "
         f"includeInIndex = 0; path = FajrClub.app; sourceTree = BUILT_PRODUCTS_DIR; }};"
     )
-    lines.append(
-        f"\t\t{widget_product_id} /* FajrClubWidgets.appex */ = {{isa = PBXFileReference; explicitFileType = \"wrapper.app-extension\"; "
-        f"includeInIndex = 0; path = FajrClubWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; }};"
-    )
+    for ext in extensions:
+        name = ext["name"]
+        lines.append(
+            f"\t\t{ext['product_id']} /* {name}.appex */ = {{isa = PBXFileReference; explicitFileType = \"wrapper.app-extension\"; "
+            f"includeInIndex = 0; path = {name}.appex; sourceTree = BUILT_PRODUCTS_DIR; }};"
+        )
     lines.append(
         f"\t\t{test_product_id} /* FajrClubTests.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; "
         f"includeInIndex = 0; path = FajrClubTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};"
@@ -269,11 +324,10 @@ def generate() -> None:
 
     # PBXFrameworksBuildPhase
     lines.append("/* Begin PBXFrameworksBuildPhase section */")
-    for pid, label in [
-        (app_frameworks_phase, "FajrClub"),
-        (widget_frameworks_phase, "FajrClubWidgets"),
-        (test_frameworks_phase, "FajrClubTests"),
-    ]:
+    fw_phases = [(app_frameworks_phase, "FajrClub")] + [
+        (ext["frameworks_phase"], ext["name"]) for ext in extensions
+    ] + [(test_frameworks_phase, "FajrClubTests")]
+    for pid, label in fw_phases:
         lines.append(
             f"\t\t{pid} /* Frameworks ({label}) */ = {{\n"
             f"\t\t\tisa = PBXFrameworksBuildPhase;\n"
@@ -308,13 +362,14 @@ def generate() -> None:
             f"\t\t\tsourceTree = \"<group>\";\n"
             f"\t\t}};"
         )
+    prod_children = [f"\t\t\t\t{app_product_id} /* FajrClub.app */,"] + [
+        f"\t\t\t\t{ext['product_id']} /* {ext['name']}.appex */," for ext in extensions
+    ] + [f"\t\t\t\t{test_product_id} /* FajrClubTests.xctest */,"]
     lines.append(
         f"\t\t{products_group_id} /* Products */ = {{\n"
         f"\t\t\tisa = PBXGroup;\n"
         f"\t\t\tchildren = (\n"
-        f"\t\t\t\t{app_product_id} /* FajrClub.app */,\n"
-        f"\t\t\t\t{widget_product_id} /* FajrClubWidgets.appex */,\n"
-        f"\t\t\t\t{test_product_id} /* FajrClubTests.xctest */,\n"
+        + "\n".join(prod_children) + "\n"
         f"\t\t\t);\n"
         f"\t\t\tname = Products;\n"
         f"\t\t\tsourceTree = \"<group>\";\n"
@@ -324,6 +379,9 @@ def generate() -> None:
     lines.append("")
 
     # PBXNativeTarget
+    app_dep_lines = "\n".join(
+        f"\t\t\t\t{ext['dep_id']} /* PBXTargetDependency */," for ext in extensions
+    )
     lines.append("/* Begin PBXNativeTarget section */")
     lines.append(
         f"\t\t{app_target_id} /* FajrClub */ = {{\n"
@@ -338,7 +396,7 @@ def generate() -> None:
         f"\t\t\tbuildRules = (\n"
         f"\t\t\t);\n"
         f"\t\t\tdependencies = (\n"
-        f"\t\t\t\t{app_dep_widget_id} /* PBXTargetDependency */,\n"
+        f"{app_dep_lines}\n"
         f"\t\t\t);\n"
         f"\t\t\tname = FajrClub;\n"
         f"\t\t\tproductName = FajrClub;\n"
@@ -346,25 +404,27 @@ def generate() -> None:
         f"\t\t\tproductType = \"com.apple.product-type.application\";\n"
         f"\t\t}};"
     )
-    lines.append(
-        f"\t\t{widget_target_id} /* FajrClubWidgets */ = {{\n"
-        f"\t\t\tisa = PBXNativeTarget;\n"
-        f"\t\t\tbuildConfigurationList = {widget_cfg_list_id} /* Build configuration list for PBXNativeTarget \"FajrClubWidgets\" */;\n"
-        f"\t\t\tbuildPhases = (\n"
-        f"\t\t\t\t{widget_sources_phase} /* Sources */,\n"
-        f"\t\t\t\t{widget_frameworks_phase} /* Frameworks */,\n"
-        f"\t\t\t\t{widget_resources_phase} /* Resources */,\n"
-        f"\t\t\t);\n"
-        f"\t\t\tbuildRules = (\n"
-        f"\t\t\t);\n"
-        f"\t\t\tdependencies = (\n"
-        f"\t\t\t);\n"
-        f"\t\t\tname = FajrClubWidgets;\n"
-        f"\t\t\tproductName = FajrClubWidgets;\n"
-        f"\t\t\tproductReference = {widget_product_id} /* FajrClubWidgets.appex */;\n"
-        f"\t\t\tproductType = \"com.apple.product-type.app-extension\";\n"
-        f"\t\t}};"
-    )
+    for ext in extensions:
+        name = ext["name"]
+        lines.append(
+            f"\t\t{ext['target_id']} /* {name} */ = {{\n"
+            f"\t\t\tisa = PBXNativeTarget;\n"
+            f"\t\t\tbuildConfigurationList = {ext['cfg_list_id']} /* Build configuration list for PBXNativeTarget \"{name}\" */;\n"
+            f"\t\t\tbuildPhases = (\n"
+            f"\t\t\t\t{ext['sources_phase']} /* Sources */,\n"
+            f"\t\t\t\t{ext['frameworks_phase']} /* Frameworks */,\n"
+            f"\t\t\t\t{ext['resources_phase']} /* Resources */,\n"
+            f"\t\t\t);\n"
+            f"\t\t\tbuildRules = (\n"
+            f"\t\t\t);\n"
+            f"\t\t\tdependencies = (\n"
+            f"\t\t\t);\n"
+            f"\t\t\tname = {name};\n"
+            f"\t\t\tproductName = {name};\n"
+            f"\t\t\tproductReference = {ext['product_id']} /* {name}.appex */;\n"
+            f"\t\t\tproductType = \"com.apple.product-type.app-extension\";\n"
+            f"\t\t}};"
+        )
     lines.append(
         f"\t\t{test_target_id} /* FajrClubTests */ = {{\n"
         f"\t\t\tisa = PBXNativeTarget;\n"
@@ -389,6 +449,9 @@ def generate() -> None:
     lines.append("")
 
     # PBXProject
+    target_list_lines = [f"\t\t\t\t{app_target_id} /* FajrClub */,"] + [
+        f"\t\t\t\t{ext['target_id']} /* {ext['name']} */," for ext in extensions
+    ] + [f"\t\t\t\t{test_target_id} /* FajrClubTests */,"]
     lines.append("/* Begin PBXProject section */")
     lines.append(
         f"\t\t{project_id} /* Project object */ = {{\n"
@@ -416,9 +479,7 @@ def generate() -> None:
         f"\t\t\tprojectDirPath = \"\";\n"
         f"\t\t\tprojectRoot = \"\";\n"
         f"\t\t\ttargets = (\n"
-        f"\t\t\t\t{app_target_id} /* FajrClub */,\n"
-        f"\t\t\t\t{widget_target_id} /* FajrClubWidgets */,\n"
-        f"\t\t\t\t{test_target_id} /* FajrClubTests */,\n"
+        + "\n".join(target_list_lines) + "\n"
         f"\t\t\t);\n"
         f"\t\t}};"
     )
@@ -427,11 +488,10 @@ def generate() -> None:
 
     # PBXResourcesBuildPhase
     lines.append("/* Begin PBXResourcesBuildPhase section */")
-    for pid, bfs, label in [
-        (app_resources_phase, app_resource_bfs, "FajrClub"),
-        (widget_resources_phase, widget_resource_bfs, "FajrClubWidgets"),
-        (test_resources_phase, [], "FajrClubTests"),
-    ]:
+    res_phases = [(app_resources_phase, app_resource_bfs, "FajrClub")] + [
+        (ext["resources_phase"], ext["resource_bfs"], ext["name"]) for ext in extensions
+    ] + [(test_resources_phase, [], "FajrClubTests")]
+    for pid, bfs, label in res_phases:
         entries = "\n".join(f"\t\t\t\t{b}," for b in bfs)
         files_block = f"\n{entries}\n" if entries else "\n"
         lines.append(
@@ -447,11 +507,10 @@ def generate() -> None:
 
     # PBXSourcesBuildPhase
     lines.append("/* Begin PBXSourcesBuildPhase section */")
-    for pid, bfs, label in [
-        (app_sources_phase, app_source_bfs, "FajrClub"),
-        (widget_sources_phase, widget_source_bfs, "FajrClubWidgets"),
-        (test_sources_phase, test_source_bfs, "FajrClubTests"),
-    ]:
+    src_phases = [(app_sources_phase, app_source_bfs, "FajrClub")] + [
+        (ext["sources_phase"], ext["source_bfs"], ext["name"]) for ext in extensions
+    ] + [(test_sources_phase, test_source_bfs, "FajrClubTests")]
+    for pid, bfs, label in src_phases:
         entries = "\n".join(f"\t\t\t\t{b}," for b in bfs)
         lines.append(
             f"\t\t{pid} /* Sources ({label}) */ = {{\n"
@@ -466,13 +525,14 @@ def generate() -> None:
 
     # PBXTargetDependency
     lines.append("/* Begin PBXTargetDependency section */")
-    lines.append(
-        f"\t\t{app_dep_widget_id} /* PBXTargetDependency */ = {{\n"
-        f"\t\t\tisa = PBXTargetDependency;\n"
-        f"\t\t\ttarget = {widget_target_id} /* FajrClubWidgets */;\n"
-        f"\t\t\ttargetProxy = {widget_proxy_id} /* PBXContainerItemProxy */;\n"
-        f"\t\t}};"
-    )
+    for ext in extensions:
+        lines.append(
+            f"\t\t{ext['dep_id']} /* PBXTargetDependency */ = {{\n"
+            f"\t\t\tisa = PBXTargetDependency;\n"
+            f"\t\t\ttarget = {ext['target_id']} /* {ext['name']} */;\n"
+            f"\t\t\ttargetProxy = {ext['proxy_id']} /* PBXContainerItemProxy */;\n"
+            f"\t\t}};"
+        )
     lines.append(
         f"\t\t{test_dep_app_id} /* PBXTargetDependency */ = {{\n"
         f"\t\t\tisa = PBXTargetDependency;\n"
@@ -537,20 +597,6 @@ def generate() -> None:
         "PRODUCT_NAME": "$(TARGET_NAME)",
     }
 
-    widget_common = {
-        "APPLICATION_EXTENSION_API_ONLY": "YES",
-        "CODE_SIGN_ENTITLEMENTS": "FajrClubWidgets/FajrClubWidgets.entitlements",
-        "INFOPLIST_FILE": "FajrClubWidgets/Info.plist",
-        "LD_RUNPATH_SEARCH_PATHS": [
-            "$(inherited)",
-            "@executable_path/Frameworks",
-            "@executable_path/../../Frameworks",
-        ],
-        "PRODUCT_BUNDLE_IDENTIFIER": "$(APP_BUNDLE_ID).widgets",
-        "PRODUCT_NAME": "$(TARGET_NAME)",
-        "SKIP_INSTALL": "YES",
-    }
-
     test_common = {
         "BUNDLE_LOADER": "$(TEST_HOST)",
         "GENERATE_INFOPLIST_FILE": "YES",
@@ -559,17 +605,35 @@ def generate() -> None:
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/FajrClub.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FajrClub",
     }
 
-    lines.append("/* Begin XCBuildConfiguration section */")
-    for cid, name, settings in [
+    build_configs = [
         (project_debug_id, "Debug", project_debug_settings),
         (project_release_id, "Release", project_release_settings),
         (app_debug_id, "Debug", app_common),
         (app_release_id, "Release", app_common),
-        (widget_debug_id, "Debug", widget_common),
-        (widget_release_id, "Release", widget_common),
+    ]
+    for ext in extensions:
+        ext_settings = {
+            "APPLICATION_EXTENSION_API_ONLY": "YES",
+            "CODE_SIGN_ENTITLEMENTS": ext["entitlements"],
+            "INFOPLIST_FILE": ext["info_plist"],
+            "LD_RUNPATH_SEARCH_PATHS": [
+                "$(inherited)",
+                "@executable_path/Frameworks",
+                "@executable_path/../../Frameworks",
+            ],
+            "PRODUCT_BUNDLE_IDENTIFIER": f"$(APP_BUNDLE_ID){ext['bundle_suffix']}",
+            "PRODUCT_NAME": "$(TARGET_NAME)",
+            "SKIP_INSTALL": "YES",
+        }
+        build_configs.append((ext["debug_id"], "Debug", ext_settings))
+        build_configs.append((ext["release_id"], "Release", ext_settings))
+    build_configs.extend([
         (test_debug_id, "Debug", test_common),
         (test_release_id, "Release", test_common),
-    ]:
+    ])
+
+    lines.append("/* Begin XCBuildConfiguration section */")
+    for cid, name, settings in build_configs:
         lines.append(
             f"\t\t{cid} /* {name} */ = {{\n"
             f"\t\t\tisa = XCBuildConfiguration;\n"
@@ -584,13 +648,18 @@ def generate() -> None:
     lines.append("")
 
     # XCConfigurationList
-    lines.append("/* Begin XCConfigurationList section */")
-    for list_id, dbg, rel, desc in [
+    cfg_lists = [
         (project_cfg_list_id, project_debug_id, project_release_id, 'PBXProject "FajrClub"'),
         (app_cfg_list_id, app_debug_id, app_release_id, 'PBXNativeTarget "FajrClub"'),
-        (widget_cfg_list_id, widget_debug_id, widget_release_id, 'PBXNativeTarget "FajrClubWidgets"'),
+    ] + [
+        (ext["cfg_list_id"], ext["debug_id"], ext["release_id"], f'PBXNativeTarget "{ext["name"]}"')
+        for ext in extensions
+    ] + [
         (test_cfg_list_id, test_debug_id, test_release_id, 'PBXNativeTarget "FajrClubTests"'),
-    ]:
+    ]
+
+    lines.append("/* Begin XCConfigurationList section */")
+    for list_id, dbg, rel, desc in cfg_lists:
         lines.append(
             f"\t\t{list_id} /* Build configuration list for {desc} */ = {{\n"
             f"\t\t\tisa = XCConfigurationList;\n"
@@ -607,11 +676,9 @@ def generate() -> None:
     lines.append(f"\trootObject = {project_id} /* Project object */;")
     lines.append("}")
 
-    # Write project.pbxproj
     PROJ_DIR.mkdir(parents=True, exist_ok=True)
     (PROJ_DIR / "project.pbxproj").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    # Write workspace data
     ws_dir = PROJ_DIR / "project.xcworkspace"
     ws_dir.mkdir(parents=True, exist_ok=True)
     (ws_dir / "contents.xcworkspacedata").write_text(
@@ -625,7 +692,25 @@ def generate() -> None:
         encoding="utf-8",
     )
 
-    # Write shared scheme `FajrClub.xcscheme`
+    ext_scheme_entries = ""
+    for ext in extensions:
+        name = ext["name"]
+        ext_scheme_entries += f'''         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{ext['target_id']}"
+               BuildableName = "{name}.appex"
+               BlueprintName = "{name}"
+               ReferencedContainer = "container:FajrClub.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+'''
+
     schemes_dir = PROJ_DIR / "xcshareddata" / "xcschemes"
     schemes_dir.mkdir(parents=True, exist_ok=True)
     scheme_xml = f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -650,21 +735,7 @@ def generate() -> None:
                ReferencedContainer = "container:FajrClub.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "{widget_target_id}"
-               BuildableName = "FajrClubWidgets.appex"
-               BlueprintName = "FajrClubWidgets"
-               ReferencedContainer = "container:FajrClub.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
+{ext_scheme_entries}         <BuildActionEntry
             buildForTesting = "YES"
             buildForRunning = "NO"
             buildForProfiling = "NO"
@@ -751,9 +822,10 @@ def generate() -> None:
     (schemes_dir / "FajrClub.xcscheme").write_text(scheme_xml, encoding="utf-8")
 
     print(
-        f"Generated FajrClub.xcodeproj successfully: "
-        f"{len(shared_swift)} Shared, {len(app_swift)} App, "
-        f"{len(widget_swift)} Widget, {len(test_swift)} Test Swift files."
+        f"Generated FajrClub.xcodeproj with 6 targets: "
+        f"{len(shared_swift)} Shared, {len(shared_shield_swift)} SharedShield, "
+        f"{len(app_swift)} App, {len(extensions)} Extensions, {len(test_swift)} Test files, "
+        f"{len(sound_resources)} Sound files."
     )
 
 

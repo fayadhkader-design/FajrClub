@@ -28,6 +28,7 @@ targets:
       Release: Config/Base.xcconfig
     sources:
       - path: Shared
+      - path: SharedShield
       - path: FajrClub
         excludes:
           - Resources/Info.plist
@@ -42,6 +43,12 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - target: FajrClubWidgets
+        embed: true
+      - target: FajrClubMonitor
+        embed: true
+      - target: FajrClubShieldConfig
+        embed: true
+      - target: FajrClubShieldAction
         embed: true
 
   FajrClubWidgets:
@@ -61,6 +68,72 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).widgets"
         INFOPLIST_FILE: FajrClubWidgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: FajrClubWidgets/FajrClubWidgets.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  FajrClubMonitor:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: Shared/AppConstants.swift
+      - path: Shared/PrayerModels.swift
+      - path: SharedShield
+      - path: FajrClubMonitor
+        excludes:
+          - Info.plist
+          - FajrClubMonitor.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).monitor"
+        INFOPLIST_FILE: FajrClubMonitor/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FajrClubMonitor/FajrClubMonitor.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  FajrClubShieldConfig:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: Shared/AppConstants.swift
+      - path: Shared/PrayerModels.swift
+      - path: SharedShield
+      - path: FajrClubShieldConfig
+        excludes:
+          - Info.plist
+          - FajrClubShieldConfig.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).shield-config"
+        INFOPLIST_FILE: FajrClubShieldConfig/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FajrClubShieldConfig/FajrClubShieldConfig.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  FajrClubShieldAction:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    sources:
+      - path: Shared/AppConstants.swift
+      - path: Shared/PrayerModels.swift
+      - path: SharedShield
+      - path: FajrClubShieldAction
+        excludes:
+          - Info.plist
+          - FajrClubShieldAction.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(APP_BUNDLE_ID).shield-action"
+        INFOPLIST_FILE: FajrClubShieldAction/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FajrClubShieldAction/FajrClubShieldAction.entitlements
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 
@@ -87,6 +160,9 @@ schemes:
       targets:
         FajrClub: all
         FajrClubWidgets: all
+        FajrClubMonitor: all
+        FajrClubShieldConfig: all
+        FajrClubShieldAction: all
         FajrClubTests: [test]
     run:
       config: Debug

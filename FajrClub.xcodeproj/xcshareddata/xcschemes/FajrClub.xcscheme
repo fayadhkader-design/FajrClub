@@ -36,6 +36,48 @@
          </BuildActionEntry>
          <BuildActionEntry
             buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "0A345C0EDCFFFCADA14959CE"
+               BuildableName = "FajrClubMonitor.appex"
+               BlueprintName = "FajrClubMonitor"
+               ReferencedContainer = "container:FajrClub.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E938E443459FCEF122F5655F"
+               BuildableName = "FajrClubShieldConfig.appex"
+               BlueprintName = "FajrClubShieldConfig"
+               ReferencedContainer = "container:FajrClub.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "B46C13F55DD4490AB5FC5F55"
+               BuildableName = "FajrClubShieldAction.appex"
+               BlueprintName = "FajrClubShieldAction"
+               ReferencedContainer = "container:FajrClub.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
             buildForRunning = "NO"
             buildForProfiling = "NO"
             buildForArchiving = "NO"
