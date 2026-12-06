@@ -4,7 +4,7 @@
 > Privacy-first native iOS app featuring Silent-Mode Fajr `AlarmKit` wake-up, 100% on-device prayer times & Qibla, Lock Screen & Dynamic Island Ramadan countdowns, MSA & friend streak clubs, and a decoupled v1.1 `FamilyControls` Salah focus shield.
 
 - **Repository Visibility:** Private commercial source (`fayadhkader-design/fajrclub`)
-- **Public Showcase & Legal Hub:** [`fayadhkader-design/fajrclub-web`](https://github.com/fayadhkader-design/fajrclub-web) → [fayadhkader-design.github.io/fajrclub-web](https://fayadhkader-design.github.io/fajrclub-web/)
+- **Public Showcase & Legal Hub:** [`fayadhkader-design/FajrClub-Web`](https://github.com/fayadhkader-design/FajrClub-Web) → [fayadhkader-design.github.io/FajrClub-Web](https://fayadhkader-design.github.io/FajrClub-Web/)
 - **Key Milestones:**
   - **v1 App Store Launch Target:** January 15, 2027
   - **v1.1 Salah Shield Target:** Before Monday, February 8, 2027 (**1 Ramadan 1448 AH**; 1st Taraweeh Sunday evening Feb 7, 2027)

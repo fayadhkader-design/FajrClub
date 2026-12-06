@@ -20,10 +20,10 @@ public enum AppConstants {
     }
 
     public enum Legal {
-        public static let websiteURL = URL(string: "https://fayadhkader-design.github.io/fajrclub-web/")!
-        public static let privacyPolicyURL = URL(string: "https://fayadhkader-design.github.io/fajrclub-web/privacy.html")!
-        public static let termsOfUseURL = URL(string: "https://fayadhkader-design.github.io/fajrclub-web/terms.html")!
-        public static let supportURL = URL(string: "https://fayadhkader-design.github.io/fajrclub-web/support.html")!
+        public static let websiteURL = URL(string: "https://fayadhkader-design.github.io/FajrClub-Web/")!
+        public static let privacyPolicyURL = URL(string: "https://fayadhkader-design.github.io/FajrClub-Web/privacy.html")!
+        public static let termsOfUseURL = URL(string: "https://fayadhkader-design.github.io/FajrClub-Web/terms.html")!
+        public static let supportURL = URL(string: "https://fayadhkader-design.github.io/FajrClub-Web/support.html")!
     }
 
     public enum DeepLink {

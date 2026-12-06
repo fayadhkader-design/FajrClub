@@ -127,18 +127,18 @@ FajrClub uses opaque ApplicationToken / ActivityCategoryToken values strictly on
 ## 6. App Store Review Compliance Gate (Verify Before Submitting v1)
 
 ### Legal Hub & Guideline 3.1.2(c) (Auto-Renewable Subscriptions)
-All legal pages are hosted publicly via [`fayadhkader-design/fajrclub-web`](https://github.com/fayadhkader-design/fajrclub-web):
+All legal pages are hosted publicly via [`fayadhkader-design/FajrClub-Web`](https://github.com/fayadhkader-design/FajrClub-Web):
 
 - [ ] **Verify Live GitHub Pages URLs Return HTTP 200:**
-  - Marketing / Landing URL: `https://fayadhkader-design.github.io/fajrclub-web/`
-  - Privacy Policy URL: `https://fayadhkader-design.github.io/fajrclub-web/privacy.html`
-  - Terms of Use (EULA) URL: `https://fayadhkader-design.github.io/fajrclub-web/terms.html`
-  - Support / FAQ URL: `https://fayadhkader-design.github.io/fajrclub-web/support.html`
+  - Marketing / Landing URL: `https://fayadhkader-design.github.io/FajrClub-Web/`
+  - Privacy Policy URL: `https://fayadhkader-design.github.io/FajrClub-Web/privacy.html`
+  - Terms of Use (EULA) URL: `https://fayadhkader-design.github.io/FajrClub-Web/terms.html`
+  - Support / FAQ URL: `https://fayadhkader-design.github.io/FajrClub-Web/support.html`
 - [ ] **Inside the Paywall Binary (Every Superwall Template):**
   - Displays dynamic localized price & billing period from StoreKit (`Product.displayPrice` — never hardcoded).
   - Clearly states 7-day free trial terms, auto-renewal notice, and how to cancel in Apple ID Settings.
   - Includes working **Restore Purchases** button and visible dismissal / **"Continue Free"** option.
-  - Includes **clickable** `Privacy Policy` and `Terms of Use (EULA)` links opening the live `fajrclub-web` URLs above.
+  - Includes **clickable** `Privacy Policy` and `Terms of Use (EULA)` links opening the live `FajrClub-Web` URLs above.
 - [ ] **Inside App Store Connect Metadata:**
   - Set App Privacy Policy URL, Support URL, Marketing URL, and paste clickable Terms of Use (EULA) link in the App Description (required alongside in-binary links).
 
