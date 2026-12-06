@@ -1,4 +1,7 @@
+import ActivityKit
 import AlarmKit
+import AudioToolbox
+import AVFoundation
 import Foundation
 import Observation
 import SwiftUI
@@ -10,6 +13,14 @@ private enum AlarmKitBridge {
         try await AlarmManager.shared.requestAuthorization()
     }
 
+    static func alertSound(for tone: AlarmTone) -> AlertConfiguration.AlertSound {
+        if let filename = tone.bundledResourceName,
+           Bundle.main.url(forResource: (filename as NSString).deletingPathExtension, withExtension: (filename as NSString).pathExtension) != nil {
+            return .named(filename)
+        }
+        return .default
+    }
+
     static func scheduleFixedAlarm(
         id: UUID,
         fireDate: Date,
@@ -18,7 +29,8 @@ private enum AlarmKitBridge {
         label: String,
         mission: WakeMissionType,
         dayISO: String,
-        failsafeEnabled: Bool
+        failsafeEnabled: Bool,
+        tone: AlarmTone
     ) async throws -> Alarm {
         let presentation = makePresentation(
             title: LocalizedStringResource(stringLiteral: title),
@@ -49,7 +61,7 @@ private enum AlarmKitBridge {
                 alarmID: id.uuidString,
                 mission: mission
             ),
-            sound: .default
+            sound: alertSound(for: tone)
         )
         return try await AlarmManager.shared.schedule(id: id, configuration: configuration)
     }
@@ -63,7 +75,8 @@ private enum AlarmKitBridge {
         label: String,
         mission: WakeMissionType,
         dayISO: String,
-        failsafeEnabled: Bool
+        failsafeEnabled: Bool,
+        tone: AlarmTone
     ) async throws -> Alarm {
         let presentation = makePresentation(
             title: LocalizedStringResource(stringLiteral: title),
@@ -94,7 +107,7 @@ private enum AlarmKitBridge {
                 alarmID: id.uuidString,
                 mission: mission
             ),
-            sound: .default
+            sound: alertSound(for: tone)
         )
         return try await AlarmManager.shared.schedule(id: id, configuration: configuration)
     }
@@ -136,8 +149,8 @@ private enum AlarmKitBridge {
     }
 }
 
-/// Native iOS 26 AlarmKit scheduler for Silent-Mode Fajr & Suhoor wake-ups,
-/// custom Wake Mission AppIntent triggers, 30-second re-ring failsafes, and 5-second test mode.
+/// Native iOS 26 AlarmKit scheduler for Silent-Mode Fajr, Suhoor, Tahajjud, and daily prayer alarms,
+/// custom Wake Mission AppIntent triggers, 30-second re-ring failsafes, tone preview, and 5-second test mode.
 @MainActor
 @Observable
 public final class FajrAlarmService {
@@ -145,15 +158,19 @@ public final class FajrAlarmService {
     public private(set) var scheduledAlarms: [Alarm] = []
     public private(set) var nextArmedFajrTime: Date?
     public private(set) var nextArmedSuhoorTime: Date?
+    public private(set) var nextArmedTahajjudTime: Date?
     public private(set) var lastSyncDescription: String = "Not armed yet"
     public private(set) var lastErrorMessage: String?
     public private(set) var testAlarmCountdownRemaining: Int?
     public private(set) var isScheduling: Bool = false
+    public private(set) var previewingTone: AlarmTone?
 
     private let trackedIDsKey = "fajrclub.alarm.trackedScheduledIDs"
     private var activeTestAlarmID: UUID?
     private let taskBag = CancellableTaskBag()
     private var testCountdownTask: Task<Void, Never>?
+    private var previewPlayer: AVAudioPlayer?
+    private var previewStopTask: Task<Void, Never>?
 
     public init(observeSystemUpdates: Bool = true) {
         authorizationState = AlarmManager.shared.authorizationState
@@ -187,34 +204,93 @@ public final class FajrAlarmService {
         }
     }
 
-    /// Cancels prior FajrClub rolling alarms and schedules a fresh 7-day queue
-    /// of exact Fajr (and optional Suhoor) dates computed on-device.
+    /// Plays a short preview of a custom dawn alarm tone right inside Settings/Alarm.
+    public func toggleTonePreview(_ tone: AlarmTone) {
+        if previewingTone == tone {
+            stopTonePreview()
+            return
+        }
+        stopTonePreview()
+
+        guard let filename = tone.bundledResourceName,
+              let url = Bundle.main.url(
+                forResource: (filename as NSString).deletingPathExtension,
+                withExtension: (filename as NSString).pathExtension
+              ) else {
+            AudioServicesPlaySystemSound(1005)
+            return
+        }
+
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.play()
+            previewPlayer = player
+            previewingTone = tone
+            previewStopTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                if !Task.isCancelled {
+                    self?.stopTonePreview()
+                }
+            }
+        } catch {
+            lastErrorMessage = "Could not play tone preview."
+        }
+    }
+
+    public func stopTonePreview() {
+        previewStopTask?.cancel()
+        previewStopTask = nil
+        previewPlayer?.stop()
+        previewPlayer = nil
+        previewingTone = nil
+    }
+
+    /// Cancels prior FajrClub rolling alarms and schedules a fresh rolling queue
+    /// of Fajr, Suhoor, Tahajjud, and optional daily prayer Silent-Mode alarms.
     public func syncRollingSchedule(
         engine: PrayerEngine,
         location: PrayerLocation,
         preferences: UserPreferences,
+        isPro: Bool = true,
         now: Date = .now
     ) async {
-        SharedAlarmStateStore.isFailsafeEnabled = preferences.failsafeReRingEnabled
+        let effectiveFailsafe = preferences.failsafeReRingEnabled && isPro
+        let effectiveMission: WakeMissionType = (preferences.wakeMission.isPro && !isPro) ? .tapAwake : preferences.wakeMission
+        let effectiveSuhoor = preferences.suhoorAlarmEnabled && isPro
+        let effectiveTahajjud = preferences.tahajjudAlarmEnabled && isPro
+        let effectiveExtraPrayers: Set<Prayer> = isPro
+            ? preferences.extraPrayerAlarms.subtracting([.fajr])
+            : []
+
+        SharedAlarmStateStore.isFailsafeEnabled = effectiveFailsafe
         lastErrorMessage = nil
 
-        guard preferences.fajrAlarmEnabled || preferences.suhoorAlarmEnabled else {
+        let anyEnabled = preferences.fajrAlarmEnabled
+            || effectiveSuhoor
+            || effectiveTahajjud
+            || !effectiveExtraPrayers.isEmpty
+
+        guard anyEnabled else {
             cancelTrackedAlarms()
             nextArmedFajrTime = nil
             nextArmedSuhoorTime = nil
+            nextArmedTahajjudTime = nil
             lastSyncDescription = "Silent-Mode Fajr alarm paused"
             return
         }
 
-        // Always compute preview target times for UI even before system authorization
         let upcomingDays = (0..<7).compactMap { offset in
             Calendar.current.date(byAdding: .day, value: offset, to: now)
         }
 
         var fajrTargets: [(Date, String)] = []
         var suhoorTargets: [(Date, String)] = []
+        var tahajjudTargets: [(Date, String)] = []
+        var extraPrayerTargets: [(Prayer, Date, String)] = []
 
-        for day in upcomingDays {
+        for (dayIndex, day) in upcomingDays.enumerated() {
             let schedule = engine.schedule(
                 for: day,
                 location: location,
@@ -232,19 +308,36 @@ public final class FajrAlarmService {
                 }
             }
 
-            if preferences.suhoorAlarmEnabled {
+            if effectiveSuhoor {
                 let suhoorDate = schedule.fajr.addingTimeInterval(-Double(preferences.suhoorOffsetMinutesBeforeFajr) * 60)
                 if suhoorDate > now.addingTimeInterval(15) {
                     suhoorTargets.append((suhoorDate, dayISO))
+                }
+            }
+
+            if effectiveTahajjud {
+                let tahajjudDate = schedule.lastThirdOfNight
+                if tahajjudDate > now.addingTimeInterval(15) {
+                    tahajjudTargets.append((tahajjudDate, dayISO))
+                }
+            }
+
+            if !effectiveExtraPrayers.isEmpty && dayIndex < 3 {
+                for prayer in Prayer.allCases where effectiveExtraPrayers.contains(prayer) {
+                    let prayerDate = schedule.time(for: prayer)
+                    if prayerDate > now.addingTimeInterval(15) {
+                        extraPrayerTargets.append((prayer, prayerDate, dayISO))
+                    }
                 }
             }
         }
 
         nextArmedFajrTime = fajrTargets.first?.0
         nextArmedSuhoorTime = suhoorTargets.first?.0
+        nextArmedTahajjudTime = tahajjudTargets.first?.0
 
         if authorizationState != .authorized {
-            lastSyncDescription = "Tap Enable AlarmKit to arm Silent-Mode wake"
+            lastSyncDescription = "Tap Authorize AlarmKit to arm Silent-Mode wake"
             return
         }
 
@@ -264,9 +357,10 @@ public final class FajrAlarmService {
                     kind: .fajr,
                     title: "Fajr — Time to Rise",
                     label: "Fajr Alarm",
-                    mission: preferences.wakeMission,
+                    mission: effectiveMission,
                     dayISO: dayISO,
-                    failsafeEnabled: preferences.failsafeReRingEnabled
+                    failsafeEnabled: effectiveFailsafe,
+                    tone: preferences.alarmTone
                 )
                 newlyScheduledIDs.append(alarmID)
             } catch {
@@ -285,7 +379,8 @@ public final class FajrAlarmService {
                     label: "Suhoor Alarm",
                     mission: .tapAwake,
                     dayISO: dayISO,
-                    failsafeEnabled: false
+                    failsafeEnabled: false,
+                    tone: preferences.alarmTone
                 )
                 newlyScheduledIDs.append(alarmID)
             } catch {
@@ -293,11 +388,51 @@ public final class FajrAlarmService {
             }
         }
 
+        for (tahajjudDate, dayISO) in tahajjudTargets.prefix(5) {
+            let alarmID = UUID()
+            do {
+                _ = try await AlarmKitBridge.scheduleFixedAlarm(
+                    id: alarmID,
+                    fireDate: tahajjudDate,
+                    kind: .tahajjud,
+                    title: "Tahajjud — Last Third of Night",
+                    label: "Tahajjud Alarm",
+                    mission: .tapAwake,
+                    dayISO: dayISO,
+                    failsafeEnabled: false,
+                    tone: preferences.alarmTone
+                )
+                newlyScheduledIDs.append(alarmID)
+            } catch {
+                lastErrorMessage = "Could not arm Tahajjud alarm: \(error.localizedDescription)"
+            }
+        }
+
+        for (prayer, prayerDate, dayISO) in extraPrayerTargets.prefix(12) {
+            let alarmID = UUID()
+            do {
+                _ = try await AlarmKitBridge.scheduleFixedAlarm(
+                    id: alarmID,
+                    fireDate: prayerDate,
+                    kind: .dailyPrayer,
+                    title: "\(prayer.displayName) — Time for Salah",
+                    label: "\(prayer.displayName) Alarm",
+                    mission: .tapAwake,
+                    dayISO: dayISO,
+                    failsafeEnabled: false,
+                    tone: preferences.alarmTone
+                )
+                newlyScheduledIDs.append(alarmID)
+            } catch {
+                lastErrorMessage = "Could not arm \(prayer.displayName) alarm: \(error.localizedDescription)"
+            }
+        }
+
         saveTrackedIDs(newlyScheduledIDs)
         refreshExistingAlarms()
 
         if let nextFajr = nextArmedFajrTime {
-            lastSyncDescription = "Armed \(newlyScheduledIDs.count) upcoming alarms • Next \(FajrDateFormatting.timeString(nextFajr))"
+            lastSyncDescription = "Armed \(newlyScheduledIDs.count) upcoming alarms • Next Fajr \(FajrDateFormatting.timeString(nextFajr))"
         } else {
             lastSyncDescription = "Armed \(newlyScheduledIDs.count) upcoming alarms"
         }
@@ -308,9 +443,11 @@ public final class FajrAlarmService {
     public func scheduleFiveSecondTestAlarm(
         mission: WakeMissionType,
         failsafeEnabled: Bool,
+        tone: AlarmTone = .dawnHorizon,
         onTestReadyToOpenMission: @escaping @MainActor () -> Void
     ) async {
         lastErrorMessage = nil
+        stopTonePreview()
         SharedAlarmStateStore.resetMissionCompletionForTesting()
         SharedAlarmStateStore.pendingMissionType = mission
 
@@ -332,7 +469,8 @@ public final class FajrAlarmService {
                     label: "5-Second Test",
                     mission: mission,
                     dayISO: todayISO,
-                    failsafeEnabled: failsafeEnabled
+                    failsafeEnabled: failsafeEnabled,
+                    tone: tone
                 )
                 activeTestAlarmID = testID
                 refreshExistingAlarms()
