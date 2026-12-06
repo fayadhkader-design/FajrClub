@@ -171,7 +171,7 @@ public struct ClubView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Text(copiedCode == club.code ? "Copied" : club.code)
-                                .font(.footnote.weight(.medium).monospaced())
+                                .font(.footnote.weight(.medium).monospacedDigit())
                             Image(systemName: copiedCode == club.code ? "checkmark" : "doc.on.doc")
                                 .font(.caption)
                         }

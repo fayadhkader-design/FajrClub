@@ -144,8 +144,8 @@ public enum FajrType {
     public static let timeValue = Font.body.weight(.medium).monospacedDigit()
     public static let metricValue = Font.title3.weight(.semibold).monospacedDigit()
 
-    /// True monospace reserved strictly for 4–6 character invite/unlock codes.
-    public static let code = Font.system(.body, design: .monospaced, weight: .medium)
+    /// Clean native SF Pro for invite/partner code inputs and values (never robotic monospace).
+    public static let code = Font.body.monospacedDigit()
 }
 
 // MARK: - Calm Native Canvas & Grouped Surfaces

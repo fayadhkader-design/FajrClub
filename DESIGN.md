@@ -31,7 +31,7 @@ FajrClub is a calm, native iOS 26 daily prayer, Fajr alarm, Qibla, Focus Shield,
 
 - **Editorial Display (`New York` serif):** Reserved strictly for landmark moments (next prayer hero name, screen titles in Onboarding/Paywall, club titles, Wake Mission greeting).
 - **UI & Controls (`SF Pro`):** Native iOS hierarchy with Dynamic Type across all rows, buttons, labels, and navigation titles. No `.rounded` mixing.
-- **Numerals (`.monospacedDigit()`):** All prayer times, countdowns, streaks, and Qibla angles use tabular `SF Pro` numerals. True `.monospaced` is reserved strictly for 4–6 character invite and partner unlock codes.
+- **Numerals & Codes (`.monospacedDigit()`):** All prayer times, countdowns, streaks, Qibla angles, and invite/partner codes use clean `SF Pro` with `.monospacedDigit()` (never monospace typewriter fonts inside text fields).
 - **Arabic Script:** Optical parity with English labels (`.subheadline` inline with `.body`, generous `.lineSpacing(10)` on vocalized morning dhikr).
 
 ## Iconography Rules
