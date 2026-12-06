@@ -135,22 +135,22 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
 
         let annualBadge: String = {
             if appliedAffiliate != nil {
-                return isAnnualIntroOfferEligible ? "7-DAY TRIAL • 20% TO MSA" : "20% TO MSA IFTAR FUND"
+                return isAnnualIntroOfferEligible ? "7-Day Free Trial · 20% to MSA" : "20% to MSA Iftar Fund"
             }
-            return isAnnualIntroOfferEligible ? "MOST POPULAR • 7-DAY TRIAL" : "MOST POPULAR"
+            return isAnnualIntroOfferEligible ? "7-Day Free Trial" : "Best Value"
         }()
 
         let annualDetail: String = {
             if isAnnualIntroOfferEligible {
-                return "7-day free trial, then \(annualPrice)/year. Auto-renews unless canceled 24h before period end.\(affiliateSuffix)"
+                return "Free for 7 days, then \(annualPrice) per year.\(affiliateSuffix)"
             }
-            return "Billed \(annualPrice)/year. Auto-renews unless canceled 24h before period end.\(affiliateSuffix)"
+            return "Billed \(annualPrice) per year.\(affiliateSuffix)"
         }()
 
         return [
             PaywallPlanOption(
                 id: AppConstants.Products.annualID,
-                title: "FajrClub Pro Annual",
+                title: "Annual",
                 badge: annualBadge,
                 displayPrice: annualPrice,
                 discountedDisplayPrice: nil,
@@ -160,22 +160,22 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
             ),
             PaywallPlanOption(
                 id: AppConstants.Products.weeklyID,
-                title: "Ramadan Pass",
-                badge: "FLEXIBLE WEEKLY",
+                title: "Weekly",
+                badge: nil,
                 displayPrice: weeklyPrice,
                 discountedDisplayPrice: nil,
                 billingPeriodLabel: "/ week",
-                detailNote: "Billed \(weeklyPrice)/week. Ideal for Ramadan Suhoor & Iftar focus; cancel anytime in Apple ID Settings.\(affiliateSuffix)",
+                detailNote: "Flexible week-to-week access. Cancel anytime.\(affiliateSuffix)",
                 hasSevenDayTrial: false
             ),
             PaywallPlanOption(
                 id: AppConstants.Products.lifetimeID,
-                title: "Lifetime Pro",
-                badge: "ONE-TIME",
+                title: "Lifetime",
+                badge: "One-Time",
                 displayPrice: lifetimePrice,
                 discountedDisplayPrice: nil,
                 billingPeriodLabel: "once",
-                detailNote: "Single \(lifetimePrice) purchase. No recurring subscription — unlock every Pro mission & Live Activity forever.\(affiliateSuffix)",
+                detailNote: "Pay once for permanent Pro access.\(affiliateSuffix)",
                 hasSevenDayTrial: false
             )
         ]
@@ -216,7 +216,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
         }
 
         guard let product = storeProducts[planID] else {
-            statusMessage = "Attach FajrClub.storekit in Xcode Scheme → Run → StoreKit Configuration to test purchases locally."
+            statusMessage = "Unable to connect to the App Store right now. Please try again in a moment."
             return false
         }
 
@@ -295,7 +295,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
         if let active = lastVerifiedTransaction {
             onVerifiedProTransaction?(active.productID, active.originalID, active.environment)
         }
-        statusMessage = "Applied \(partner.code) — \(partner.iftarSharePercent)% of net Pro proceeds donated to \(partner.partnerName)'s Ramadan Iftar fund."
+        statusMessage = "Applied \(partner.code). \(partner.iftarSharePercent)% of net proceeds support \(partner.partnerName)."
         HapticEngine.success()
         return true
     }

@@ -75,8 +75,8 @@ public final class PrayerNotificationService: NSObject {
                 guard fireDate > now.addingTimeInterval(30) else { continue }
 
                 let content = UNMutableNotificationContent()
-                content.title = "Time for \(prayer.displayName) (\(prayer.arabicName))"
-                content.body = "\(prayer.tagline) • \(location.cityName). Tap to log your prayer."
+                content.title = prayer.displayName
+                content.body = "Time for \(prayer.displayName) in \(location.cityName)."
                 content.sound = .default
                 content.userInfo = [
                     "deepLink": AppConstants.DeepLink.alarmTabURL.absoluteString

@@ -27,24 +27,24 @@ public enum ShieldReason: String, Codable, Hashable, Sendable {
 
     public var shieldTitle: String {
         switch self {
-        case .bedtimePreFajr: "Pre-Fajr Rest Shield"
+        case .bedtimePreFajr: "Rest Before Fajr"
         case .fajrWindow: "Time for Fajr"
         case .dhuhrWindow: "Time for Dhuhr"
         case .asrWindow: "Time for Asr"
         case .maghribWindow: "Time for Maghrib"
         case .ishaWindow: "Time for Isha"
-        case .manualFocus: "Salah Focus Shield"
+        case .manualFocus: "Salah Focus"
         }
     }
 
     public var shieldSubtitle: String {
         switch self {
         case .bedtimePreFajr:
-            "Put the scroll down so you wake up fresh for Fajr. Tap below if you need to check in inside FajrClub."
+            "Set your phone aside tonight so morning comes easier. Open FajrClub if you need to adjust your shield."
         case .fajrWindow, .dhuhrWindow, .asrWindow, .maghribWindow, .ishaWindow:
-            "Lock in for 5 minutes of presence before returning to your apps. Complete your prayer check-in in FajrClub to unshield."
+            "Take a few quiet minutes for prayer. Check in inside FajrClub whenever you are ready."
         case .manualFocus:
-            "Stay distraction-free during your worship window. Check in inside FajrClub whenever you are done."
+            "Distracting apps are paused while you pray. Open FajrClub whenever you are ready to return."
         }
     }
 }

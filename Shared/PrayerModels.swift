@@ -31,21 +31,21 @@ public enum Prayer: String, CaseIterable, Codable, Hashable, Sendable, Identifia
 
     public var sfSymbol: String {
         switch self {
-        case .fajr: "sunrise.fill"
-        case .dhuhr: "sun.max.fill"
-        case .asr: "sun.min.fill"
-        case .maghrib: "sunset.fill"
-        case .isha: "moon.stars.fill"
+        case .fajr: "sunrise"
+        case .dhuhr: "sun.max"
+        case .asr: "sun.min"
+        case .maghrib: "sunset"
+        case .isha: "moon"
         }
     }
 
     public var tagline: String {
         switch self {
-        case .fajr: "Pre-dawn awakening"
-        case .dhuhr: "Midday pause"
-        case .asr: "Afternoon anchor"
-        case .maghrib: "Sunset & Iftar"
-        case .isha: "Night serenity"
+        case .fajr: "Dawn"
+        case .dhuhr: "Midday"
+        case .asr: "Afternoon"
+        case .maghrib: "Sunset"
+        case .isha: "Night"
         }
     }
 }
@@ -115,12 +115,12 @@ public enum CalculationMethod: String, CaseIterable, Codable, Hashable, Sendable
 
     public var subtitle: String {
         switch self {
-        case .isna: "Fajr 15° • Isha 15° — Standard across US & Canada"
-        case .mwl: "Fajr 18° • Isha 17° — Europe, Far East & global"
-        case .ummAlQura: "Fajr 18.5° • Isha +90m — Arabian Peninsula"
-        case .egyptian: "Fajr 19.5° • Isha 17.5° — Africa & Middle East"
-        case .karachi: "Fajr 18° • Isha 18° — South Asia"
-        case .moonsighting: "Fajr 18° • Isha 18° — High-latitude friendly"
+        case .isna: "Fajr 15°, Isha 15° · North America"
+        case .mwl: "Fajr 18°, Isha 17° · Europe & global"
+        case .ummAlQura: "Fajr 18.5°, Isha +90m · Arabian Peninsula"
+        case .egyptian: "Fajr 19.5°, Isha 17.5° · Africa & Middle East"
+        case .karachi: "Fajr 18°, Isha 18° · South Asia"
+        case .moonsighting: "Fajr 18°, Isha 18° · High latitudes"
         }
     }
 }
@@ -376,31 +376,31 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
 
     public var displayName: String {
         switch self {
-        case .tapAwake: "Awake Confirmation"
-        case .morningDhikr: "Morning Dhikr Tap"
-        case .wuduCheckIn: "Wudu Check-In"
-        case .barcodeScan: "Barcode / Sink Scan"
+        case .tapAwake: "Simple Check-In"
+        case .morningDhikr: "Morning Dhikr"
+        case .wuduCheckIn: "Wudu Checklist"
+        case .barcodeScan: "Barcode Scan"
         case .quickMath: "Quick Math"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .tapAwake: "1-tap confirmation with calm breath reset"
-        case .morningDhikr: "3-step Sunnah waking remembrance"
-        case .wuduCheckIn: "Step-by-step out-of-bed & wudu check"
-        case .barcodeScan: "Scan your bathroom toothpaste or soap barcode to disarm"
-        case .quickMath: "Solve 3 crisp arithmetic prompts to dismiss"
+        case .tapAwake: "One tap to confirm you are up"
+        case .morningDhikr: "Three waking remembrances"
+        case .wuduCheckIn: "Step-by-step check from bed to wudu"
+        case .barcodeScan: "Scan an item by the sink to turn off the alarm"
+        case .quickMath: "Solve three short addition problems"
         }
     }
 
     public var sfSymbol: String {
         switch self {
-        case .tapAwake: "hand.tap.fill"
-        case .morningDhikr: "sparkles"
-        case .wuduCheckIn: "drop.fill"
+        case .tapAwake: "hand.tap"
+        case .morningDhikr: "book.closed"
+        case .wuduCheckIn: "drop"
         case .barcodeScan: "barcode.viewfinder"
-        case .quickMath: "function"
+        case .quickMath: "plus.forwardslash.minus"
         }
     }
 
@@ -418,17 +418,17 @@ public enum AlarmTone: String, CaseIterable, Codable, Hashable, Sendable, Identi
 
     public var displayName: String {
         switch self {
-        case .systemDefault: "System Dawn Default"
-        case .dawnHorizon: "Dawn Horizon Chime"
-        case .fajrBell: "Fajr Rising Bell"
+        case .systemDefault: "Default"
+        case .dawnHorizon: "Dawn Chime"
+        case .fajrBell: "Morning Bell"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .systemDefault: "Native iOS AlarmKit alert tone"
-        case .dawnHorizon: "Warm ascending pentatonic dawn chime"
-        case .fajrBell: "Clear resonant wake chime for deep sleepers"
+        case .systemDefault: "Standard iOS alarm sound"
+        case .dawnHorizon: "Soft ascending chime"
+        case .fajrBell: "Clear bell for heavy sleepers"
         }
     }
 
@@ -461,8 +461,8 @@ public enum RamadanPhase: String, Codable, Hashable, Sendable {
 
     public var sfSymbol: String {
         switch self {
-        case .suhoorCountdown: "moon.haze.fill"
-        case .iftarCountdown: "sunset.fill"
+        case .suhoorCountdown: "moon.haze"
+        case .iftarCountdown: "sunset"
         }
     }
 }

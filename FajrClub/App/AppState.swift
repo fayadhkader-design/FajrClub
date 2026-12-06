@@ -37,7 +37,7 @@ public final class AppState {
 
     public var selectedTab: MainTab = .today
     public var showPaywall: Bool = false
-    public var paywallContextHeadline: String = "Wake up for Fajr. Lock in for Ramadan."
+    public var paywallContextHeadline: String = "Protect every Fajr."
     public var showWakeMissionSheet: Bool = false
     public var showFocusShieldSheet: Bool = false
     public var activeMissionType: WakeMissionType = .tapAwake
@@ -223,7 +223,7 @@ public final class AppState {
         }
     }
 
-    public func presentPaywall(headline: String = "Wake up for Fajr. Lock in for Ramadan.") {
+    public func presentPaywall(headline: String = "Protect every Fajr.") {
         paywallContextHeadline = headline
         showPaywall = true
     }

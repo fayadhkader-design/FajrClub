@@ -339,7 +339,7 @@ public final class FajrAlarmService {
         nextArmedTahajjudTime = tahajjudTargets.first?.0
 
         if authorizationState != .authorized {
-            lastSyncDescription = "Tap Authorize AlarmKit to arm Silent-Mode wake"
+            lastSyncDescription = "Allow alarm access so Fajr can ring through Silent Mode"
             return
         }
 
@@ -357,7 +357,7 @@ public final class FajrAlarmService {
                     id: alarmID,
                     fireDate: fireDate,
                     kind: .fajr,
-                    title: "Fajr — Time to Rise",
+                    title: "Fajr",
                     label: "Fajr Alarm",
                     mission: effectiveMission,
                     dayISO: dayISO,
@@ -377,7 +377,7 @@ public final class FajrAlarmService {
                     id: alarmID,
                     fireDate: suhoorDate,
                     kind: .suhoor,
-                    title: "Suhoor — Pre-Fajr Window",
+                    title: "Suhoor",
                     label: "Suhoor Alarm",
                     mission: .tapAwake,
                     dayISO: dayISO,
@@ -397,7 +397,7 @@ public final class FajrAlarmService {
                     id: alarmID,
                     fireDate: tahajjudDate,
                     kind: .tahajjud,
-                    title: "Tahajjud — Last Third of Night",
+                    title: "Tahajjud",
                     label: "Tahajjud Alarm",
                     mission: .tapAwake,
                     dayISO: dayISO,
@@ -417,7 +417,7 @@ public final class FajrAlarmService {
                     id: alarmID,
                     fireDate: prayerDate,
                     kind: .dailyPrayer,
-                    title: "\(prayer.displayName) — Time for Salah",
+                    title: prayer.displayName,
                     label: "\(prayer.displayName) Alarm",
                     mission: .tapAwake,
                     dayISO: dayISO,
@@ -434,9 +434,9 @@ public final class FajrAlarmService {
         refreshExistingAlarms()
 
         if let nextFajr = nextArmedFajrTime {
-            lastSyncDescription = "Armed \(newlyScheduledIDs.count) upcoming alarms • Next Fajr \(FajrDateFormatting.timeString(nextFajr))"
+            lastSyncDescription = "\(newlyScheduledIDs.count) alarms scheduled · Next Fajr at \(FajrDateFormatting.timeString(nextFajr))"
         } else {
-            lastSyncDescription = "Armed \(newlyScheduledIDs.count) upcoming alarms"
+            lastSyncDescription = "\(newlyScheduledIDs.count) alarms scheduled"
         }
     }
 
@@ -466,9 +466,9 @@ public final class FajrAlarmService {
                     id: testID,
                     duration: 5,
                     kind: .testFiveSecond,
-                    title: "FajrClub 5s Silent-Mode Test",
-                    countdownTitle: "FajrClub Test Alarm",
-                    label: "5-Second Test",
+                    title: "FajrClub Test Alarm",
+                    countdownTitle: "Test Alarm",
+                    label: "Test Alarm",
                     mission: mission,
                     dayISO: todayISO,
                     failsafeEnabled: failsafeEnabled,
@@ -477,10 +477,10 @@ public final class FajrAlarmService {
                 activeTestAlarmID = testID
                 refreshExistingAlarms()
             } catch {
-                lastErrorMessage = "AlarmKit preview note: \(error.localizedDescription)"
+                lastErrorMessage = "Could not start test alarm: \(error.localizedDescription)"
             }
         } else {
-            lastErrorMessage = "Running interactive preview — grant AlarmKit access on iPhone for full Silent-Mode audio."
+            lastErrorMessage = "Running interactive preview. Allow alarm access to test Silent-Mode audio."
         }
 
         testCountdownTask?.cancel()

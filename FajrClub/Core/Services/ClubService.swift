@@ -390,7 +390,7 @@ public final class FajrClubService: ClubServicing {
     private var localDirectory: [String: FajrClubGroup] = [:]
 
     public var backendLabel: String {
-        supabaseClient != nil ? "Supabase Live (RLS)" : "Local Preview (Pre-Seeded DEMO27 / UNCMSA)"
+        supabaseClient != nil ? "Synced" : "Offline"
     }
 
     private var localUserID: String {
