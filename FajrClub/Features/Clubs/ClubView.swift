@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 public struct ClubView: View {
     @Environment(AppState.self) private var appState
@@ -12,6 +13,8 @@ public struct ClubView: View {
     @State private var showCreateSheet = false
     @State private var newClubName = ""
     @State private var newClubCampus = ""
+    @State private var copiedCode: String?
+    @State private var clubPendingLeave: FajrClubGroup?
 
     public init() {}
 
@@ -61,6 +64,25 @@ public struct ClubView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             createClubSheet
+        }
+        .alert(
+            "Leave \(clubPendingLeave?.name ?? "Club")?",
+            isPresented: Binding(
+                get: { clubPendingLeave != nil },
+                set: { if !$0 { clubPendingLeave = nil } }
+            )
+        ) {
+            Button("Leave Club", role: .destructive) {
+                if let target = clubPendingLeave {
+                    clubPendingLeave = nil
+                    Task { await leaveClub(target) }
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                clubPendingLeave = nil
+            }
+        } message: {
+            Text("Your check-ins and membership for this club will be removed. You can rejoin anytime using its 6-character code.")
         }
     }
 
@@ -145,13 +167,41 @@ public struct ClubView: View {
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
                 Spacer()
-                Text(club.code)
-                    .font(.system(.caption, design: .monospaced, weight: .heavy))
-                    .foregroundStyle(FajrTheme.obsidian)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(FajrTheme.horizonGold)
-                    .clipShape(Capsule())
+                HStack(spacing: 6) {
+                    Button {
+                        copyClubCode(club.code)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(copiedCode == club.code ? "Copied" : club.code)
+                            Image(systemName: copiedCode == club.code ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .font(.system(.caption, design: .monospaced, weight: .heavy))
+                        .foregroundStyle(FajrTheme.obsidian)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(copiedCode == club.code ? FajrTheme.emerald : FajrTheme.horizonGold)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Menu {
+                        Button {
+                            copyClubCode(club.code)
+                        } label: {
+                            Label("Copy Invite Code (\(club.code))", systemImage: "doc.on.doc")
+                        }
+                        Button(role: .destructive) {
+                            clubPendingLeave = club
+                        } label: {
+                            Label("Leave Club", systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
             }
 
             // Daily Awake Pulse
@@ -392,6 +442,31 @@ public struct ClubView: View {
         } catch {
             feedbackIsError = true
             feedbackMessage = error.localizedDescription
+        }
+    }
+
+    private func copyClubCode(_ code: String) {
+        UIPasteboard.general.string = code
+        HapticEngine.light()
+        copiedCode = code
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            if copiedCode == code {
+                copiedCode = nil
+            }
+        }
+    }
+
+    private func leaveClub(_ club: FajrClubGroup) async {
+        do {
+            try await appState.clubService.leaveClub(clubID: club.id)
+            feedbackIsError = false
+            feedbackMessage = "Left \(club.name)."
+            HapticEngine.light()
+        } catch {
+            feedbackIsError = true
+            feedbackMessage = error.localizedDescription
+            HapticEngine.warning()
         }
     }
 }
