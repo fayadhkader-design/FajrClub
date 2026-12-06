@@ -100,9 +100,11 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
     public private(set) var statusMessage: String?
     public private(set) var storeProducts: [String: Product] = [:]
     public private(set) var isAnnualIntroOfferEligible: Bool = true
+    public var onVerifiedProTransaction: ((String, UInt64, String) -> Void)?
 
     private let affiliateStorageKey = "fajrclub.subscription.affiliatePartner"
     private var updatesTask: Task<Void, Never>?
+    private var lastVerifiedTransaction: (productID: String, originalID: UInt64, environment: String)?
 
     public var isRevenueCatConfigured: Bool {
         AppConstants.RuntimeConfig.revenueCatPublicKey != nil
@@ -290,8 +292,9 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
 
         appliedAffiliate = partner
         saveAffiliate(partner)
-        // RevenueCat drop-in seam: when RevenueCat SDK is added, forward via:
-        // Purchases.shared.attribution.setAttributes(["affiliate_code": partner.code])
+        if let active = lastVerifiedTransaction {
+            onVerifiedProTransaction?(active.productID, active.originalID, active.environment)
+        }
         statusMessage = "Applied \(partner.code) — \(partner.iftarSharePercent)% of net Pro proceeds donated to \(partner.partnerName)'s Ramadan Iftar fund."
         HapticEngine.success()
         return true
@@ -306,6 +309,7 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
     private func refreshEntitlements() async {
         var foundPro = false
         var foundID: String?
+        var verifiedMeta: (productID: String, originalID: UInt64, environment: String)?
 
         for await entitlement in Transaction.currentEntitlements {
             if let transaction = try? verifyTransaction(entitlement),
@@ -313,11 +317,29 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
                transaction.revocationDate == nil {
                 foundPro = true
                 foundID = transaction.productID
+                verifiedMeta = (
+                    productID: transaction.productID,
+                    originalID: transaction.originalID,
+                    environment: Self.environmentLabel(for: transaction.environment)
+                )
             }
         }
 
         isPro = foundPro
         activeProductID = foundID
+        lastVerifiedTransaction = verifiedMeta
+        if let verifiedMeta {
+            onVerifiedProTransaction?(verifiedMeta.productID, verifiedMeta.originalID, verifiedMeta.environment)
+        }
+    }
+
+    private static func environmentLabel(for environment: AppStore.Environment) -> String {
+        switch environment {
+        case .production: "production"
+        case .sandbox: "sandbox"
+        case .xcode: "xcode"
+        default: "production"
+        }
     }
 
     private func listenForTransactionUpdates() -> Task<Void, Never> {
