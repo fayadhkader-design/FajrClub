@@ -15,8 +15,7 @@ public struct FajrClubApp: App {
         WindowGroup {
             RootTabView()
                 .environment(appState)
-                .preferredColorScheme(.dark)
-                .tint(FajrTheme.horizonGold)
+                .tint(FajrTheme.accent)
                 .task {
                     await appState.bootstrap()
                     scheduleNextBackgroundRefresh()

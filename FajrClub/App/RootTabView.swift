@@ -18,7 +18,7 @@ public struct RootTabView: View {
                 mainTabView(selection: $bindableState.selectedTab)
             }
         }
-        .tint(FajrTheme.horizonGold)
+        .tint(FajrTheme.accent)
         .fullScreenCover(isPresented: $bindableState.showWakeMissionSheet) {
             WakeMissionSheet(
                 mission: appState.activeMissionType,
@@ -42,7 +42,6 @@ public struct RootTabView: View {
                         }
                     }
             }
-            .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $bindableState.showPaywall) {
             PaywallView(headline: appState.paywallContextHeadline)
@@ -62,31 +61,31 @@ public struct RootTabView: View {
 
     private func mainTabView(selection: Binding<MainTab>) -> some View {
         TabView(selection: selection) {
-            Tab("Today", systemImage: "sun.horizon.fill", value: MainTab.today) {
+            Tab("Today", systemImage: "sunrise", value: MainTab.today) {
                 NavigationStack {
                     TodayView()
                 }
             }
 
-            Tab("Fajr Alarm", systemImage: "alarm.waves.left.and.right.fill", value: MainTab.alarm) {
+            Tab("Alarm", systemImage: "alarm", value: MainTab.alarm) {
                 NavigationStack {
                     FajrAlarmView()
                 }
             }
 
-            Tab("Qibla", systemImage: "location.north.circle.fill", value: MainTab.qibla) {
+            Tab("Qibla", systemImage: "safari", value: MainTab.qibla) {
                 NavigationStack {
                     QiblaView()
                 }
             }
 
-            Tab("Clubs", systemImage: "person.3.fill", value: MainTab.clubs) {
+            Tab("Clubs", systemImage: "person.2", value: MainTab.clubs) {
                 NavigationStack {
                     ClubView()
                 }
             }
 
-            Tab("Settings", systemImage: "gearshape.fill", value: MainTab.settings) {
+            Tab("Settings", systemImage: "gearshape", value: MainTab.settings) {
                 NavigationStack {
                     SettingsView()
                 }

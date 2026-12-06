@@ -40,34 +40,31 @@ public struct TodayView: View {
                 )
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        headerStrip
-                        heroCountdownCard(now: now, nextEntry: nextEntry)
-                        quickActionPills
-                        if let liveNote = appState.liveActivityService.statusMessage {
-                            HStack(spacing: 8) {
-                                Image(systemName: "info.circle.fill")
-                                    .foregroundStyle(FajrTheme.horizonGold)
-                                Text(liveNote)
-                                    .font(.caption)
-                                    .foregroundStyle(FajrTheme.textSecondary)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .fajrCard()
-                        }
-                        focusShieldQuickCard
+                    VStack(alignment: .leading, spacing: 24) {
+                        dawnHeader(now: now, nextEntry: nextEntry)
+
                         if appState.preferences.ramadanModeEnabled {
-                            ramadanBanner(now: now, ramadan: ramadan)
+                            ramadanStrip(now: now, ramadan: ramadan)
                         }
-                        dailyPrayersSection(nextEntry: nextEntry)
-                        nightMarkersRow
+
+                        prayerLedger(nextEntry: nextEntry)
+
+                        quickControlsGroup
+
+                        if let liveNote = appState.liveActivityService.statusMessage {
+                            Text(liveNote)
+                                .font(.footnote)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                                .padding(.horizontal, 4)
+                        }
+
+                        nightTimesStrip
+
                         disclaimerFooter
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 18)
                     .padding(.top, 8)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 32)
                 }
                 .onChange(of: activeDayKey) { _, _ in
                     appState.recalculateSchedule(now: now)
@@ -78,344 +75,361 @@ public struct TodayView: View {
                 }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Today")
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: 6) {
-                    Image(systemName: "moon.stars.fill")
-                        .foregroundStyle(FajrTheme.horizonGold)
-                    Text("FajrClub")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 8) {
-                    FajrStatusPill("\(fajrStreak)d Fajr", systemImage: "flame.fill", tint: FajrTheme.horizonGold)
-                    if !appState.subscriptionService.isPro {
-                        Button {
-                            appState.presentPaywall()
-                        } label: {
-                            Text("PRO")
-                                .font(.caption2.weight(.heavy))
-                                .foregroundStyle(FajrTheme.obsidian)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(FajrTheme.goldGradient)
-                                .clipShape(Capsule())
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var headerStrip: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(FajrTheme.textSecondary)
-                HStack(spacing: 5) {
-                    Image(systemName: "location.fill")
-                        .font(.caption2)
-                        .foregroundStyle(FajrTheme.emerald)
-                    Text(appState.todaySchedule.location.cityName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Text("• \(appState.todaySchedule.method.shortName)")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textMuted)
-                }
-            }
-            Spacer()
-            Text("\(todayLog?.completedCount ?? 0)/5 prayed")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.emerald)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(FajrTheme.emerald.opacity(0.12))
-                .clipShape(Capsule())
-        }
-    }
-
-    private func heroCountdownCard(now: Date, nextEntry: PrayerEntry) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                FajrStatusPill("UP NEXT", systemImage: nextEntry.prayer.sfSymbol, tint: FajrTheme.horizonGold)
-                Spacer()
-                Text(nextEntry.prayer.arabicName)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(FajrTheme.horizonGoldSoft)
-            }
-
-            HStack(alignment: .firstTextBaseline) {
-                Text(nextEntry.prayer.displayName)
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .foregroundStyle(FajrTheme.textPrimary)
-                Spacer()
-                Text(FajrDateFormatting.timeString(nextEntry.time))
-                    .font(.system(size: 24, weight: .bold, design: .monospaced))
-                    .foregroundStyle(FajrTheme.horizonGold)
-            }
-
-            HStack(spacing: 8) {
-                Image(systemName: "hourglass")
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.textSecondary)
-                Text("In \(FajrDateFormatting.countdownString(from: now, to: nextEntry.time))")
-                    .font(.system(.title3, design: .monospaced, weight: .semibold))
-                    .foregroundStyle(FajrTheme.textPrimary)
-                Spacer()
-                Text("Sunrise \(FajrDateFormatting.timeString(appState.todaySchedule.sunrise))")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
-        }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(FajrTheme.heroDawnGradient)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(FajrTheme.horizonGold.opacity(0.32), lineWidth: 1)
-        )
-    }
-
-    private var quickActionPills: some View {
-        HStack(spacing: 10) {
-            // Fajr Alarm Quick Pill
-            Button {
-                HapticEngine.light()
-                appState.selectedTab = .alarm
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: appState.preferences.fajrAlarmEnabled ? "alarm.waves.left.and.right.fill" : "alarm")
-                        .foregroundStyle(appState.preferences.fajrAlarmEnabled ? FajrTheme.horizonGold : FajrTheme.textMuted)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(appState.preferences.fajrAlarmEnabled ? "Fajr Armed" : "Alarm Off")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Text(FajrDateFormatting.timeString(appState.alarmService.nextArmedFajrTime ?? appState.tomorrowSchedule.fajr))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textSecondary)
-                    }
-                    Spacer()
-                }
-                .padding(12)
-                .fajrCard(elevated: true)
-            }
-            .buttonStyle(.plain)
-
-            // 1-Tap Live Activity Toggle
-            Button {
-                HapticEngine.medium()
-                Task {
-                    await appState.toggleLiveActivity(fajrStreak: fajrStreak)
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: appState.liveActivityService.isActive ? "platter.filled.top.iphone" : "rectangle.inset.filled.and.person.filled")
-                        .foregroundStyle(appState.liveActivityService.isActive ? FajrTheme.emerald : FajrTheme.horizonGold)
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 14) {
+                    if fajrStreak > 0 {
                         HStack(spacing: 4) {
-                            Text(appState.liveActivityService.isActive ? "Live Active" : "Live Activity")
-                                .font(.caption.weight(.bold))
+                            Image(systemName: "flame")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(FajrTheme.accent)
+                            Text("\(fajrStreak)")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(FajrTheme.textPrimary)
-                            if !appState.subscriptionService.isPro && !appState.liveActivityService.isActive {
-                                Text("PRO")
-                                    .font(.system(size: 8, weight: .heavy))
-                                    .foregroundStyle(FajrTheme.obsidian)
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 1)
-                                    .background(FajrTheme.horizonGold)
-                                    .clipShape(Capsule())
-                            }
                         }
-                        Text(appState.liveActivityService.isActive ? "Tap to end" : "Dynamic Island")
-                            .font(.caption2.weight(.semibold))
+                        .accessibilityLabel("\(fajrStreak) day Fajr streak")
+                    }
+
+                    if !appState.subscriptionService.isPro {
+                        Button("Pro") {
+                            appState.presentPaywall()
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Dawn Header & Horizon Arc
+
+    private func dawnHeader(now: Date, nextEntry: PrayerEntry) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(appState.todaySchedule.location.cityName) · \(now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+                    .font(.subheadline)
+                    .foregroundStyle(FajrTheme.textSecondary)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(todayLog?.completedCount ?? 0) of 5")
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(FajrTheme.textTertiary)
+            }
+
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(nextEntry.prayer.displayName)
+                            .font(FajrType.heroPrayer)
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text(nextEntry.prayer.arabicName)
+                            .font(.subheadline)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(FajrDateFormatting.timeString(nextEntry.time))
+                            .font(FajrType.heroTime)
+                            .foregroundStyle(FajrTheme.accent)
+                        Text("in \(FajrDateFormatting.countdownString(from: now, to: nextEntry.time))")
+                            .font(.footnote.weight(.medium).monospacedDigit())
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
+
+                DawnHorizonArc(now: now, schedule: appState.todaySchedule)
+
+                HStack {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sunrise")
+                            .font(.caption)
+                            .foregroundStyle(FajrTheme.textTertiary)
+                        Text("Fajr \(FajrDateFormatting.timeString(appState.todaySchedule.fajr))")
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(FajrTheme.textSecondary)
                     }
                     Spacer()
+                    HStack(spacing: 5) {
+                        Text("Sunrise \(FajrDateFormatting.timeString(appState.todaySchedule.sunrise))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(FajrTheme.textSecondary)
+                        Image(systemName: "sun.horizon")
+                            .font(.caption)
+                            .foregroundStyle(FajrTheme.textTertiary)
+                    }
                 }
-                .padding(12)
-                .fajrCard(
-                    elevated: true,
-                    accentBorder: appState.liveActivityService.isActive ? FajrTheme.emerald.opacity(0.55) : nil
-                )
             }
-            .buttonStyle(.plain)
+            .padding(20)
+            .fajrGroup()
         }
     }
 
-    private var focusShieldQuickCard: some View {
-        let shield = appState.focusShieldService
-        return Button {
-            HapticEngine.light()
-            appState.showFocusShieldSheet = true
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: shield.isShieldEngaged ? "lock.shield.fill" : "shield.lefthalf.filled")
-                    .font(.title3)
-                    .foregroundStyle(shield.isShieldEngaged ? FajrTheme.horizonGold : FajrTheme.emerald)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(shield.isShieldEngaged
-                         ? (shield.activeReason?.shieldTitle ?? "Salah Shield Active")
-                         : "Salah & Pre-Fajr Focus Shield")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Text(shield.isShieldEngaged
-                         ? "Tap to check in or lift your shield"
-                         : (shield.activeScheduleCount > 0
-                            ? "\(shield.activeScheduleCount) automatic focus windows armed • \(shield.selectionSummary.totalCount) selected"
-                            : "Block doomscrolling before Fajr & during Salah (1 app Free)"))
-                        .font(.caption2)
-                        .foregroundStyle(FajrTheme.textSecondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-            }
-            .padding(14)
-            .fajrCard(
-                elevated: shield.isShieldEngaged,
-                accentBorder: shield.isShieldEngaged ? FajrTheme.horizonGold.opacity(0.6) : FajrTheme.emerald.opacity(0.28)
-            )
-        }
-        .buttonStyle(.plain)
-    }
+    // MARK: - Ramadan Progress Strip
 
-    private func ramadanBanner(now: Date, ramadan: RamadanCountdownState) -> some View {
+    private func ramadanStrip(now: Date, ramadan: RamadanCountdownState) -> some View {
         let progress = ramadan.progress(at: now)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Label(ramadan.phase.label, systemImage: ramadan.phase.sfSymbol)
-                    .font(.subheadline.weight(.bold))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(FajrTheme.textPrimary)
                 Spacer()
                 if let day = ramadan.ramadanDayNumber {
-                    FajrStatusPill("Ramadan Day \(day)", systemImage: "moon.fill", tint: FajrTheme.emerald)
+                    Text("Day \(day)")
+                        .font(.footnote.weight(.medium).monospacedDigit())
+                        .foregroundStyle(FajrTheme.sage)
                 } else {
-                    FajrStatusPill("\(ramadan.daysUntilRamadan2027)d to Ramadan '27", systemImage: "calendar", tint: FajrTheme.emerald)
+                    Text("\(ramadan.daysUntilRamadan2027) days to Ramadan")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
             }
 
             ProgressView(value: progress)
-                .tint(FajrTheme.emerald)
+                .tint(FajrTheme.sage)
 
             HStack {
-                Text("\(FajrDateFormatting.countdownString(from: now, to: ramadan.windowEnd)) remaining")
-                    .font(.system(.caption, design: .monospaced, weight: .semibold))
-                    .foregroundStyle(FajrTheme.emerald)
+                Text("\(FajrDateFormatting.countdownString(from: now, to: ramadan.windowEnd)) left")
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .foregroundStyle(FajrTheme.sage)
                 Spacer()
                 Text("Ends \(FajrDateFormatting.timeString(ramadan.windowEnd))")
-                    .font(.caption)
+                    .font(.footnote.monospacedDigit())
                     .foregroundStyle(FajrTheme.textSecondary)
             }
         }
         .padding(16)
-        .fajrCard(accentBorder: FajrTheme.emerald.opacity(0.30))
+        .fajrGroup()
     }
 
-    private func dailyPrayersSection(nextEntry: PrayerEntry) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("TODAY'S 5 PRAYERS")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-                Spacer()
-                Text("Tap to log Salah")
-                    .font(.caption2)
-                    .foregroundStyle(FajrTheme.textMuted)
-            }
+    // MARK: - Daily Prayer Ledger (Single Grouped Surface)
 
-            VStack(spacing: 8) {
-                ForEach(appState.todaySchedule.entries) { entry in
+    private func prayerLedger(nextEntry: PrayerEntry) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FajrSectionTitle("Prayers", trailing: "Tap to mark prayed")
+
+            VStack(spacing: 0) {
+                ForEach(Array(appState.todaySchedule.entries.enumerated()), id: \.element.id) { index, entry in
                     let isDone = todayLog?.isCompleted(entry.prayer) ?? false
                     let isNext = entry.prayer == nextEntry.prayer && entry.time == nextEntry.time
+
                     Button {
                         togglePrayer(entry.prayer)
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 14) {
                             Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(isDone ? FajrTheme.emerald : (isNext ? FajrTheme.horizonGold : FajrTheme.textMuted))
+                                .font(.title3.weight(.light))
+                                .foregroundStyle(
+                                    isDone ? FajrTheme.sage : (isNext ? FajrTheme.accent : FajrTheme.textTertiary)
+                                )
+                                .frame(width: 24)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(entry.prayer.displayName)
-                                        .font(.headline)
-                                        .foregroundStyle(FajrTheme.textPrimary)
-                                    Text(entry.prayer.arabicName)
-                                        .font(.caption)
-                                        .foregroundStyle(FajrTheme.textSecondary)
-                                    if isNext {
-                                        Text("NEXT")
-                                            .font(.system(size: 9, weight: .heavy))
-                                            .foregroundStyle(FajrTheme.obsidian)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(FajrTheme.horizonGold)
-                                            .clipShape(Capsule())
-                                    }
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(entry.prayer.displayName)
+                                    .font(.body.weight(isNext ? .semibold : .regular))
+                                    .foregroundStyle(isDone ? FajrTheme.textSecondary : FajrTheme.textPrimary)
+
+                                Text(entry.prayer.arabicName)
+                                    .font(.subheadline)
+                                    .foregroundStyle(FajrTheme.textTertiary)
+
+                                if isNext {
+                                    Circle()
+                                        .fill(FajrTheme.accent)
+                                        .frame(width: 5, height: 5)
+                                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 3 }
+                                        .accessibilityLabel("Next prayer")
                                 }
-                                Text(entry.prayer.tagline)
-                                    .font(.caption2)
-                                    .foregroundStyle(FajrTheme.textMuted)
                             }
 
                             Spacer()
 
                             Text(FajrDateFormatting.timeString(entry.time))
-                                .font(.system(.body, design: .monospaced, weight: .bold))
-                                .foregroundStyle(isDone ? FajrTheme.emerald : (isNext ? FajrTheme.horizonGold : FajrTheme.textPrimary))
+                                .font(FajrType.timeValue)
+                                .foregroundStyle(
+                                    isDone ? FajrTheme.sage : (isNext ? FajrTheme.accent : FajrTheme.textPrimary)
+                                )
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 13)
-                        .fajrCard(
-                            elevated: isNext,
-                            accentBorder: isDone
-                                ? FajrTheme.emerald.opacity(0.45)
-                                : (isNext ? FajrTheme.horizonGold.opacity(0.50) : nil)
-                        )
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+
+                    if index < appState.todaySchedule.entries.count - 1 {
+                        FajrHairline(leadingInset: 54)
+                    }
                 }
             }
+            .fajrGroup()
         }
     }
 
-    private var nightMarkersRow: some View {
-        HStack(spacing: 10) {
-            markerCard(title: "Dhuha", value: FajrDateFormatting.timeString(appState.todaySchedule.dhuha), icon: "sun.and.horizon")
-            markerCard(title: "Midnight", value: FajrDateFormatting.timeString(appState.todaySchedule.midnight), icon: "moon.zzz.fill")
-            markerCard(title: "Last Third", value: FajrDateFormatting.timeString(appState.todaySchedule.lastThirdOfNight), icon: "sparkles")
+    // MARK: - Quick Controls (Grouped Native Rows)
+
+    private var quickControlsGroup: some View {
+        let shield = appState.focusShieldService
+        let alarmTime = FajrDateFormatting.timeString(appState.alarmService.nextArmedFajrTime ?? appState.tomorrowSchedule.fajr)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            FajrSectionTitle("Routine")
+
+            VStack(spacing: 0) {
+                // Fajr Alarm row
+                Button {
+                    HapticEngine.light()
+                    appState.selectedTab = .alarm
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: appState.preferences.fajrAlarmEnabled ? "alarm.fill" : "alarm")
+                            .font(.body)
+                            .foregroundStyle(appState.preferences.fajrAlarmEnabled ? FajrTheme.accent : FajrTheme.textSecondary)
+                            .frame(width: 24)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Fajr Alarm")
+                                .font(.body)
+                                .foregroundStyle(FajrTheme.textPrimary)
+                            Text(appState.preferences.fajrAlarmEnabled ? "Armed for \(alarmTime)" : "Off")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(FajrTheme.textTertiary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                FajrHairline(leadingInset: 54)
+
+                // Focus Shield row
+                Button {
+                    HapticEngine.light()
+                    appState.showFocusShieldSheet = true
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: shield.isShieldEngaged ? "shield.fill" : "shield")
+                            .font(.body)
+                            .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.shieldSlate)
+                            .frame(width: 24)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Focus Shield")
+                                .font(.body)
+                                .foregroundStyle(FajrTheme.textPrimary)
+                            Text(
+                                shield.isShieldEngaged
+                                    ? (shield.activeReason?.shieldTitle ?? "Active now")
+                                    : (shield.activeScheduleCount > 0
+                                        ? "\(shield.activeScheduleCount) focus windows scheduled"
+                                        : "Quiet apps before Fajr and during prayer")
+                            )
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                            .lineLimit(1)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(FajrTheme.textTertiary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                FajrHairline(leadingInset: 54)
+
+                // Live Activity row
+                Button {
+                    HapticEngine.medium()
+                    Task {
+                        await appState.toggleLiveActivity(fajrStreak: fajrStreak)
+                    }
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: appState.liveActivityService.isActive ? "rectangle.topthird.inset.filled" : "dock.rectangle")
+                            .font(.body)
+                            .foregroundStyle(appState.liveActivityService.isActive ? FajrTheme.sage : FajrTheme.textSecondary)
+                            .frame(width: 24)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Live Activity")
+                                .font(.body)
+                                .foregroundStyle(FajrTheme.textPrimary)
+                            Text(appState.liveActivityService.isActive ? "Active on Lock Screen · Tap to end" : "Pin countdown to Lock Screen")
+                                .font(.footnote)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+
+                        Spacer()
+
+                        if appState.liveActivityService.isActive {
+                            Text("On")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(FajrTheme.sage)
+                        } else if !appState.subscriptionService.isPro {
+                            FajrQuietBadge("Pro")
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .fajrGroup()
         }
     }
 
-    private func markerCard(title: String, value: String, icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon)
-                .font(.caption2.weight(.semibold))
+    // MARK: - Sun & Night Markers (Single Calm Strip)
+
+    private var nightTimesStrip: some View {
+        HStack(spacing: 0) {
+            markerColumn(title: "Dhuha", value: FajrDateFormatting.timeString(appState.todaySchedule.dhuha))
+            Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 30)
+            markerColumn(title: "Midnight", value: FajrDateFormatting.timeString(appState.todaySchedule.midnight))
+            Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 30)
+            markerColumn(title: "Last Third", value: FajrDateFormatting.timeString(appState.todaySchedule.lastThirdOfNight))
+        }
+        .padding(.vertical, 14)
+        .fajrGroup()
+    }
+
+    private func markerColumn(title: String, value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .font(.caption)
                 .foregroundStyle(FajrTheme.textSecondary)
-                .lineLimit(1)
             Text(value)
-                .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                .font(.subheadline.weight(.medium).monospacedDigit())
                 .foregroundStyle(FajrTheme.textPrimary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .fajrCard()
+        .frame(maxWidth: .infinity)
     }
 
     private var disclaimerFooter: some View {
-        Text("Astronomical calculations computed 100% locally (\(appState.todaySchedule.method.displayName)). Confirm local masjid iqamah & moon sighting announcements.")
-            .font(.caption2)
-            .foregroundStyle(FajrTheme.textMuted)
+        Text("\(appState.todaySchedule.method.displayName) · Confirm local masjid iqamah times.")
+            .font(.footnote)
+            .foregroundStyle(FajrTheme.textTertiary)
+            .frame(maxWidth: .infinity, alignment: .center)
             .multilineTextAlignment(.center)
-            .padding(.top, 4)
+            .padding(.top, 2)
     }
 
     private func togglePrayer(_ prayer: Prayer) {
