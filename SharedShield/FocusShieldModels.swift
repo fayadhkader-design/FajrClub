@@ -50,7 +50,9 @@ public enum ShieldReason: String, Codable, Hashable, Sendable {
 }
 
 public extension DeviceActivityName {
-    static let bedtimePreFajr = Self("fajrclub.shield.bedtime")
+    static var bedtimePreFajr: Self {
+        Self("fajrclub.shield.bedtime")
+    }
 
     static func salahWindow(for prayer: Prayer) -> Self {
         Self("fajrclub.shield.salah.\(prayer.rawValue)")
