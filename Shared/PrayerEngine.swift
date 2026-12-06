@@ -448,3 +448,134 @@ public struct PrayerEngine: Sendable {
         return mod < 0 ? mod + 24.0 : mod
     }
 }
+
+// MARK: - Dynamic Fajr Bedtime & Sleep-Cycle Calculator
+
+public struct FajrBedtimeOption: Identifiable, Hashable, Sendable {
+    public var id: Int { cycles }
+    public let cycles: Int
+    public let bedtime: Date
+    public let sleepHoursLabel: String
+
+    public init(cycles: Int, bedtime: Date, sleepHoursLabel: String) {
+        self.cycles = cycles
+        self.bedtime = bedtime
+        self.sleepHoursLabel = sleepHoursLabel
+    }
+}
+
+public enum FajrBedtimeCalculator {
+    /// Computes ideal bedtime working backward from `fajrAlarmTime` in 90-minute sleep cycles
+    /// plus a default 15-minute fall-asleep buffer.
+    public static func bedtime(
+        forFajrAlarm fajrAlarmTime: Date,
+        cycles: Int = 5,
+        windDownBufferMinutes: Int = 15
+    ) -> Date {
+        let clampedCycles = min(max(cycles, 3), 7)
+        let totalMinutes = clampedCycles * 90 + max(0, windDownBufferMinutes)
+        return fajrAlarmTime.addingTimeInterval(-Double(totalMinutes) * 60)
+    }
+
+    public static func options(
+        forFajrAlarm fajrAlarmTime: Date,
+        windDownBufferMinutes: Int = 15
+    ) -> [FajrBedtimeOption] {
+        [
+            FajrBedtimeOption(
+                cycles: 6,
+                bedtime: bedtime(forFajrAlarm: fajrAlarmTime, cycles: 6, windDownBufferMinutes: windDownBufferMinutes),
+                sleepHoursLabel: "9h"
+            ),
+            FajrBedtimeOption(
+                cycles: 5,
+                bedtime: bedtime(forFajrAlarm: fajrAlarmTime, cycles: 5, windDownBufferMinutes: windDownBufferMinutes),
+                sleepHoursLabel: "7.5h"
+            ),
+            FajrBedtimeOption(
+                cycles: 4,
+                bedtime: bedtime(forFajrAlarm: fajrAlarmTime, cycles: 4, windDownBufferMinutes: windDownBufferMinutes),
+                sleepHoursLabel: "6h"
+            )
+        ]
+    }
+}
+
+// MARK: - Offline Hijri Calendar, Friday Jumu'ah & Sunnah Fasting Helper
+
+public enum IslamicCalendarHelper {
+    private static let monthNames = [
+        "Muharram", "Safar", "Rabi I", "Rabi II",
+        "Jumada I", "Jumada II", "Rajab", "Sha'ban",
+        "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"
+    ]
+
+    public static func hijriComponents(
+        for date: Date,
+        dayOffset: Int = 0,
+        timeZone: TimeZone = .current
+    ) -> (day: Int, month: Int, year: Int, monthName: String) {
+        var greg = Calendar(identifier: .gregorian)
+        greg.timeZone = timeZone
+        let adjusted = greg.date(byAdding: .day, value: dayOffset, to: date) ?? date
+
+        var hijri = Calendar(identifier: .islamicUmmAlQura)
+        hijri.timeZone = timeZone
+        let comps = hijri.dateComponents([.day, .month, .year], from: adjusted)
+        let day = comps.day ?? 1
+        let month = min(max(comps.month ?? 1, 1), 12)
+        let year = comps.year ?? 1448
+        return (day, month, year, monthNames[month - 1])
+    }
+
+    public static func hijriDateString(
+        for date: Date,
+        dayOffset: Int = 0,
+        timeZone: TimeZone = .current
+    ) -> String {
+        let c = hijriComponents(for: date, dayOffset: dayOffset, timeZone: timeZone)
+        return "\(c.day) \(c.monthName) \(c.year)"
+    }
+
+    public static func isFriday(_ date: Date, timeZone: TimeZone = .current) -> Bool {
+        var greg = Calendar(identifier: .gregorian)
+        greg.timeZone = timeZone
+        return greg.component(.weekday, from: date) == 6
+    }
+
+    /// Detects year-round voluntary Sunnah fasting days (Monday, Thursday, and Ayyam al-Bid 13/14/15 Hijri),
+    /// excluding Eid al-Fitr (1 Shawwal) and Eid al-Adha / Tashriq (10–13 Dhu al-Hijjah) and Ramadan itself.
+    public static func sunnahFastReason(
+        for date: Date,
+        dayOffset: Int = 0,
+        timeZone: TimeZone = .current
+    ) -> String? {
+        let hijri = hijriComponents(for: date, dayOffset: dayOffset, timeZone: timeZone)
+        // Skip Ramadan (obligatory), Eid al-Fitr (1 Shawwal), and Eid al-Adha / Days of Tashriq (10-13 Dhu al-Hijjah)
+        if hijri.month == 9 { return nil }
+        if hijri.month == 10 && hijri.day == 1 { return nil }
+        if hijri.month == 12 && (10...13).contains(hijri.day) { return nil }
+
+        if (13...15).contains(hijri.day) {
+            return "White Days (\(hijri.day) \(hijri.monthName))"
+        }
+
+        var greg = Calendar(identifier: .gregorian)
+        greg.timeZone = timeZone
+        let weekday = greg.component(.weekday, from: date)
+        if weekday == 2 { return "Monday Sunnah Fast" }
+        if weekday == 5 { return "Thursday Sunnah Fast" }
+        return nil
+    }
+
+    public static func tomorrowSunnahFastReason(
+        from now: Date,
+        dayOffset: Int = 0,
+        timeZone: TimeZone = .current
+    ) -> String? {
+        var greg = Calendar(identifier: .gregorian)
+        greg.timeZone = timeZone
+        guard let tomorrow = greg.date(byAdding: .day, value: 1, to: now) else { return nil }
+        return sunnahFastReason(for: tomorrow, dayOffset: dayOffset, timeZone: timeZone)
+    }
+}
