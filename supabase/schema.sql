@@ -56,8 +56,20 @@ create table if not exists public.affiliate_codes (
     created_at timestamptz not null default now()
 );
 
+-- Privacy-safe, idempotent MSA / creator Pro conversion log (zero PII, zero GPS).
+-- Stores SHA-256(original_transaction_id) so restores never double-count 20% Iftar payouts.
+create table if not exists public.affiliate_attributions (
+    id uuid primary key default gen_random_uuid(),
+    affiliate_code text not null references public.affiliate_codes(code) on delete restrict,
+    product_id text not null check (product_id in ('fajrclub_pro_annual', 'fajrclub_pro_weekly', 'fajrclub_pro_lifetime')),
+    transaction_hash text not null unique check (transaction_hash ~ '^[a-f0-9]{64}$'),
+    environment text not null default 'production' check (environment in ('production', 'sandbox', 'xcode')),
+    created_at timestamptz not null default now()
+);
+
 create index if not exists idx_club_members_user_id on public.club_members(user_id);
 create index if not exists idx_fajr_checkins_club_date on public.fajr_checkins(club_id, local_date);
+create index if not exists idx_affiliate_attributions_code on public.affiliate_attributions(affiliate_code, environment);
 
 -- ----------------------------------------------------------------------------
 -- 2. Row-Level Security (Strict Read-Only Direct Policies; Writes via RPC Only)
@@ -67,6 +79,7 @@ alter table public.clubs enable row level security;
 alter table public.club_members enable row level security;
 alter table public.fajr_checkins enable row level security;
 alter table public.affiliate_codes enable row level security;
+alter table public.affiliate_attributions enable row level security;
 
 -- Helper predicate: is caller a verified member of the given club?
 create or replace function public.is_club_member(target_club_id uuid)
@@ -293,6 +306,91 @@ begin
 end;
 $$;
 
+-- Leave a single club cleanly without deleting other club memberships
+create or replace function public.leave_club(p_club_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+begin
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    delete from public.fajr_checkins where user_id = v_uid and club_id = p_club_id;
+    delete from public.club_members where user_id = v_uid and club_id = p_club_id;
+    delete from public.clubs
+    where id = p_club_id
+      and creator_user_id = v_uid
+      and not exists (select 1 from public.club_members cm where cm.club_id = clubs.id);
+end;
+$$;
+
+-- Update caller's display name across all joined clubs
+create or replace function public.update_my_display_name(p_display_name text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_clean text := trim(coalesce(p_display_name, ''));
+begin
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+    if char_length(v_clean) < 1 or char_length(v_clean) > 32 then
+        raise exception 'Display name must be between 1 and 32 characters';
+    end if;
+
+    update public.club_members
+    set display_name = v_clean
+    where user_id = v_uid;
+end;
+$$;
+
+-- Idempotent privacy-safe MSA / creator Pro attribution logger for 20% Iftar fund payouts
+create or replace function public.record_affiliate_attribution(
+    p_code text,
+    p_product_id text,
+    p_transaction_hash text,
+    p_environment text default 'production'
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_code text := upper(trim(coalesce(p_code, '')));
+    v_hash text := lower(trim(coalesce(p_transaction_hash, '')));
+    v_env text := lower(trim(coalesce(p_environment, 'production')));
+begin
+    if v_hash !~ '^[a-f0-9]{64}$' then
+        raise exception 'Invalid transaction hash';
+    end if;
+    if p_product_id not in ('fajrclub_pro_annual', 'fajrclub_pro_weekly', 'fajrclub_pro_lifetime') then
+        raise exception 'Unsupported product ID';
+    end if;
+    if v_env not in ('production', 'sandbox', 'xcode') then
+        v_env := 'production';
+    end if;
+    if not exists (select 1 from public.affiliate_codes where code = v_code and is_active = true) then
+        return false;
+    end if;
+
+    insert into public.affiliate_attributions (affiliate_code, product_id, transaction_hash, environment)
+    values (v_code, p_product_id, v_hash, v_env)
+    on conflict (transaction_hash) do nothing;
+
+    return true;
+end;
+$$;
+
 -- Guideline 5.1.1(v): One-tap self-service deletion of all club records for caller
 create or replace function public.delete_my_club_data()
 returns void
@@ -318,7 +416,7 @@ $$;
 -- Explicit least-privilege table & execution grants (required on hardened Postgres/Supabase)
 grant usage on schema public to anon, authenticated;
 
-revoke all on table public.clubs, public.club_members, public.fajr_checkins, public.affiliate_codes from anon, authenticated;
+revoke all on table public.clubs, public.club_members, public.fajr_checkins, public.affiliate_codes, public.affiliate_attributions from anon, authenticated;
 grant select on table public.affiliate_codes to anon, authenticated;
 grant select on table public.clubs, public.club_members, public.fajr_checkins to authenticated;
 
@@ -335,6 +433,15 @@ grant execute on function public.join_club_by_code(text, text) to authenticated;
 
 revoke all on function public.record_fajr_checkin(uuid, date) from public;
 grant execute on function public.record_fajr_checkin(uuid, date) to authenticated;
+
+revoke all on function public.leave_club(uuid) from public;
+grant execute on function public.leave_club(uuid) to authenticated;
+
+revoke all on function public.update_my_display_name(text) from public;
+grant execute on function public.update_my_display_name(text) to authenticated;
+
+revoke all on function public.record_affiliate_attribution(text, text, text, text) from public;
+grant execute on function public.record_affiliate_attribution(text, text, text, text) to anon, authenticated;
 
 revoke all on function public.delete_my_club_data() from public;
 grant execute on function public.delete_my_club_data() to authenticated;
