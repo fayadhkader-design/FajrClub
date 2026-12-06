@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 public struct SettingsView: View {
@@ -5,7 +6,9 @@ public struct SettingsView: View {
 
     @State private var showAdjustmentsSheet = false
     @State private var showCitySearchSheet = false
+    @State private var showManageSubscriptions = false
     @State private var showDeleteClubConfirm = false
+    @State private var displayNameInput = ""
     @State private var affiliateCodeInput = ""
     @State private var settingsToast: String?
 
@@ -56,7 +59,9 @@ public struct SettingsView: View {
         } message: {
             Text("This permanently removes your display name, Fajr streak club memberships, and check-ins from FajrClub.")
         }
+        .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         .onAppear {
+            displayNameInput = appState.preferences.displayName
             affiliateCodeInput = appState.subscriptionService.appliedAffiliate?.code ?? ""
         }
     }
@@ -88,6 +93,16 @@ public struct SettingsView: View {
                 }
             }
             .listRowBackground(FajrTheme.surfaceElevated)
+
+            if appState.subscriptionService.isPro {
+                Button {
+                    showManageSubscriptions = true
+                } label: {
+                    Label("Manage Subscription", systemImage: "creditcard.fill")
+                        .foregroundStyle(FajrTheme.textPrimary)
+                }
+                .listRowBackground(FajrTheme.surface)
+            }
 
             Button {
                 Task {
@@ -237,6 +252,29 @@ public struct SettingsView: View {
                 }
             }
             .tint(FajrTheme.horizonGold)
+            .listRowBackground(FajrTheme.surface)
+
+            HStack {
+                TextField("Your Club Display Name", text: $displayNameInput)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                Button("Save") {
+                    let clean = displayNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !clean.isEmpty else { return }
+                    appState.preferences.displayName = clean
+                    Task {
+                        do {
+                            try await appState.clubService.updateDisplayName(clean)
+                            HapticEngine.success()
+                            settingsToast = "Club display name updated to \(clean)."
+                        } catch {
+                            settingsToast = error.localizedDescription
+                        }
+                    }
+                }
+                .font(.caption.weight(.bold))
+                .foregroundStyle(FajrTheme.horizonGold)
+            }
             .listRowBackground(FajrTheme.surface)
 
             Button {
