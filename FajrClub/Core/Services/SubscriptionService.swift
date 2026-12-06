@@ -1,0 +1,335 @@
+import Foundation
+import Observation
+import StoreKit
+
+public struct AffiliatePartner: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { code }
+    public let code: String
+    public let partnerName: String
+    public let partnerType: String
+    public let discountPercent: Int
+    public let iftarSharePercent: Int
+
+    public init(
+        code: String,
+        partnerName: String,
+        partnerType: String,
+        discountPercent: Int = 15,
+        iftarSharePercent: Int = 20
+    ) {
+        self.code = code
+        self.partnerName = partnerName
+        self.partnerType = partnerType
+        self.discountPercent = discountPercent
+        self.iftarSharePercent = iftarSharePercent
+    }
+
+    public static let knownPartners: [String: AffiliatePartner] = [
+        "UNCMSA": AffiliatePartner(code: "UNCMSA", partnerName: "UNC Chapel Hill MSA", partnerType: "msa"),
+        "NCSU27": AffiliatePartner(code: "NCSU27", partnerName: "NC State MSA", partnerType: "msa"),
+        "DUKE27": AffiliatePartner(code: "DUKE27", partnerName: "Duke University MSA", partnerType: "msa"),
+        "UNCC27": AffiliatePartner(code: "UNCC27", partnerName: "UNC Charlotte MSA", partnerType: "msa"),
+        "MCC27": AffiliatePartner(code: "MCC27", partnerName: "Muslim Community Center Charlotte", partnerType: "masjid"),
+        "DEMO27": AffiliatePartner(code: "DEMO27", partnerName: "FajrClub Pilot Partner", partnerType: "msa")
+    ]
+}
+
+public struct PaywallPlanOption: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let badge: String?
+    public let displayPrice: String
+    public let discountedDisplayPrice: String?
+    public let billingPeriodLabel: String
+    public let detailNote: String
+    public let hasSevenDayTrial: Bool
+
+    public init(
+        id: String,
+        title: String,
+        badge: String?,
+        displayPrice: String,
+        discountedDisplayPrice: String?,
+        billingPeriodLabel: String,
+        detailNote: String,
+        hasSevenDayTrial: Bool
+    ) {
+        self.id = id
+        self.title = title
+        self.badge = badge
+        self.displayPrice = displayPrice
+        self.discountedDisplayPrice = discountedDisplayPrice
+        self.billingPeriodLabel = billingPeriodLabel
+        self.detailNote = detailNote
+        self.hasSevenDayTrial = hasSevenDayTrial
+    }
+}
+
+public enum AffiliateCodeNormalizer {
+    public static func normalize(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+            .filter { $0.isLetter || $0.isNumber }
+    }
+}
+
+@MainActor
+public protocol SubscriptionServicing: AnyObject {
+    var isPro: Bool { get }
+    var isLoading: Bool { get }
+    var activeProductID: String? { get }
+    var appliedAffiliate: AffiliatePartner? { get }
+    var statusMessage: String? { get }
+    var plans: [PaywallPlanOption] { get }
+    func loadProductsAndEntitlements() async
+    func purchase(planID: String) async -> Bool
+    func restorePurchases() async -> Bool
+    func applyAffiliateCode(_ rawCode: String, remoteValidator: ((String) async -> AffiliatePartner?)?) async -> Bool
+    func clearAffiliateCode()
+}
+
+/// Native StoreKit 2 subscription service with a clean RevenueCat / Superwall attribution seam.
+/// Compiles and runs 100% locally with `FajrClub.storekit` even before RevenueCat/Superwall keys are added.
+@MainActor
+@Observable
+public final class StoreKitSubscriptionService: SubscriptionServicing {
+    public private(set) var isPro: Bool = false
+    public private(set) var isLoading: Bool = false
+    public private(set) var activeProductID: String?
+    public private(set) var appliedAffiliate: AffiliatePartner?
+    public private(set) var statusMessage: String?
+    public private(set) var storeProducts: [String: Product] = [:]
+
+    private let affiliateStorageKey = "fajrclub.subscription.affiliatePartner"
+    private var updatesTask: Task<Void, Never>?
+
+    public var isRevenueCatConfigured: Bool {
+        AppConstants.RuntimeConfig.revenueCatPublicKey != nil
+    }
+
+    public var isSuperwallConfigured: Bool {
+        AppConstants.RuntimeConfig.superwallPublicKey != nil
+    }
+
+    public init() {
+        loadSavedAffiliate()
+        updatesTask = listenForTransactionUpdates()
+    }
+
+    public var plans: [PaywallPlanOption] {
+        let annualProduct = storeProducts[AppConstants.Products.annualID]
+        let weeklyProduct = storeProducts[AppConstants.Products.weeklyID]
+        let lifetimeProduct = storeProducts[AppConstants.Products.lifetimeID]
+
+        let annualPrice = annualProduct?.displayPrice ?? "$29.99"
+        let weeklyPrice = weeklyProduct?.displayPrice ?? "$3.99"
+        let lifetimePrice = lifetimeProduct?.displayPrice ?? "$59.99"
+
+        let hasAffiliateDiscount = appliedAffiliate != nil
+
+        return [
+            PaywallPlanOption(
+                id: AppConstants.Products.annualID,
+                title: "FajrClub Pro Annual",
+                badge: hasAffiliateDiscount ? "15% OFF • 20% TO MSA" : "MOST POPULAR • 7-DAY TRIAL",
+                displayPrice: annualPrice,
+                discountedDisplayPrice: hasAffiliateDiscount ? "$25.49" : nil,
+                billingPeriodLabel: "/ year",
+                detailNote: hasAffiliateDiscount
+                    ? "Promo offer \(AppConstants.Products.msaPromoOfferID) • 20% net proceeds donated to \(appliedAffiliate?.partnerName ?? "your MSA")'s Ramadan Iftar fund."
+                    : "7-day free trial, then \(annualPrice)/year (~$2.50/mo). Auto-renews unless canceled 24h before period end.",
+                hasSevenDayTrial: true
+            ),
+            PaywallPlanOption(
+                id: AppConstants.Products.weeklyID,
+                title: "Ramadan Pass",
+                badge: "FLEXIBLE WEEKLY",
+                displayPrice: weeklyPrice,
+                discountedDisplayPrice: nil,
+                billingPeriodLabel: "/ week",
+                detailNote: "Billed \(weeklyPrice)/week. Ideal for Ramadan Suhoor & Iftar focus; cancel anytime in Apple ID Settings.",
+                hasSevenDayTrial: false
+            ),
+            PaywallPlanOption(
+                id: AppConstants.Products.lifetimeID,
+                title: "Lifetime Pro",
+                badge: "ONE-TIME",
+                displayPrice: lifetimePrice,
+                discountedDisplayPrice: nil,
+                billingPeriodLabel: "once",
+                detailNote: "Single \(lifetimePrice) purchase. No recurring subscription — unlock every Pro mission & Live Activity forever.",
+                hasSevenDayTrial: false
+            )
+        ]
+    }
+
+    public func loadProductsAndEntitlements() async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            let loaded = try await Product.products(for: AppConstants.Products.allProductIDs)
+            var map: [String: Product] = [:]
+            for product in loaded {
+                map[product.id] = product
+            }
+            storeProducts = map
+        } catch {
+            // Keep catalog fallback prices so UI remains crisp when offline/simulator StoreKit isn't attached
+            statusMessage = nil
+        }
+
+        await refreshEntitlements()
+    }
+
+    public func purchase(planID: String) async -> Bool {
+        statusMessage = nil
+        isLoading = true
+        defer { isLoading = false }
+
+        if storeProducts[planID] == nil {
+            await loadProductsAndEntitlements()
+        }
+
+        guard let product = storeProducts[planID] else {
+            statusMessage = "Attach FajrClub.storekit in Xcode Scheme → Run → StoreKit Configuration to test purchases locally."
+            return false
+        }
+
+        do {
+            let result = try await product.purchase()
+            switch result {
+            case .success(let verification):
+                let transaction = try verifyTransaction(verification)
+                await transaction.finish()
+                await refreshEntitlements()
+                statusMessage = "Welcome to FajrClub Pro!"
+                HapticEngine.success()
+                return true
+            case .userCancelled:
+                statusMessage = "Purchase cancelled."
+                return false
+            case .pending:
+                statusMessage = "Purchase pending approval."
+                return false
+            @unknown default:
+                return false
+            }
+        } catch {
+            statusMessage = "Purchase failed: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    public func restorePurchases() async -> Bool {
+        statusMessage = nil
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            try await AppStore.sync()
+            await refreshEntitlements()
+            if isPro {
+                statusMessage = "FajrClub Pro restored."
+                HapticEngine.success()
+                return true
+            } else {
+                statusMessage = "No active FajrClub Pro purchases found on this Apple ID."
+                return false
+            }
+        } catch {
+            statusMessage = "Restore failed: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    public func applyAffiliateCode(
+        _ rawCode: String,
+        remoteValidator: ((String) async -> AffiliatePartner?)? = nil
+    ) async -> Bool {
+        let normalized = AffiliateCodeNormalizer.normalize(rawCode)
+        guard normalized.count >= 3 else {
+            statusMessage = "Enter a valid MSA or creator code (e.g., UNCMSA)."
+            return false
+        }
+
+        var matched: AffiliatePartner?
+        if let remoteValidator {
+            matched = await remoteValidator(normalized)
+        }
+        if matched == nil {
+            matched = AffiliatePartner.knownPartners[normalized]
+        }
+
+        guard let partner = matched else {
+            statusMessage = "Code \(normalized) was not recognized. Try UNCMSA, NCSU27, DUKE27, or MCC27."
+            return false
+        }
+
+        appliedAffiliate = partner
+        saveAffiliate(partner)
+        // RevenueCat drop-in seam: when RevenueCat SDK is added, forward via:
+        // Purchases.shared.attribution.setAttributes(["affiliate_code": partner.code])
+        statusMessage = "Applied \(partner.code) — \(partner.discountPercent)% off Annual & \(partner.iftarSharePercent)% donated to \(partner.partnerName)."
+        HapticEngine.success()
+        return true
+    }
+
+    public func clearAffiliateCode() {
+        appliedAffiliate = nil
+        AppConstants.sharedDefaults.removeObject(forKey: affiliateStorageKey)
+        statusMessage = "Removed partner code."
+    }
+
+    private func refreshEntitlements() async {
+        var foundPro = false
+        var foundID: String?
+
+        for await entitlement in Transaction.currentEntitlements {
+            if let transaction = try? verifyTransaction(entitlement),
+               AppConstants.Products.allProductIDs.contains(transaction.productID),
+               transaction.revocationDate == nil {
+                foundPro = true
+                foundID = transaction.productID
+            }
+        }
+
+        isPro = foundPro
+        activeProductID = foundID
+    }
+
+    private func listenForTransactionUpdates() -> Task<Void, Never> {
+        Task { [weak self] in
+            for await update in Transaction.updates {
+                guard let self else { return }
+                if let transaction = try? self.verifyTransaction(update) {
+                    await transaction.finish()
+                    await self.refreshEntitlements()
+                }
+            }
+        }
+    }
+
+    private func verifyTransaction<T>(_ result: VerificationResult<T>) throws -> T {
+        switch result {
+        case .unverified:
+            throw StoreKitError.notEntitled
+        case .verified(let safe):
+            return safe
+        }
+    }
+
+    private func loadSavedAffiliate() {
+        guard let data = AppConstants.sharedDefaults.data(forKey: affiliateStorageKey),
+              let partner = try? JSONDecoder().decode(AffiliatePartner.self, from: data) else {
+            return
+        }
+        appliedAffiliate = partner
+    }
+
+    private func saveAffiliate(_ partner: AffiliatePartner) {
+        if let data = try? JSONEncoder().encode(partner) {
+            AppConstants.sharedDefaults.set(data, forKey: affiliateStorageKey)
+        }
+    }
+}

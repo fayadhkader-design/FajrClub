@@ -1,0 +1,28 @@
+// ==============================================================================
+// FajrClub — Base Build Configuration (Committed)
+// ==============================================================================
+// Swap APP_BUNDLE_ID and DEVELOPMENT_TEAM here (or override in gitignored
+// Config/Secrets.xcconfig) to re-target every app, widget, test target, and
+// App Group entitlement in a single line.
+
+APP_BUNDLE_ID = com.fajrclub.app
+APP_GROUP_ID = group.$(APP_BUNDLE_ID)
+
+// Set your 10-character Apple Developer Team ID in Config/Secrets.xcconfig
+// (or directly here once enrolled at developer.apple.com).
+DEVELOPMENT_TEAM =
+
+// Marketing & Build Versions
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+
+// Optional public client runtime keys (overridden by gitignored Secrets.xcconfig)
+// NOTE: In .xcconfig files, write URLs with /$()/ so "//" is not parsed as a comment,
+// e.g. SUPABASE_URL = https:/$()/your-project.supabase.co
+SUPABASE_URL =
+SUPABASE_ANON_KEY =
+REVENUECAT_PUBLIC_IOS_KEY =
+SUPERWALL_PUBLIC_API_KEY =
+
+// Optional local secrets override (gitignored — copy from Secrets.xcconfig.example)
+#include? "Secrets.xcconfig"

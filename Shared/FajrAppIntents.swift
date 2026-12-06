@@ -1,0 +1,173 @@
+import AlarmKit
+import AppIntents
+import Foundation
+import SwiftUI
+
+public extension Notification.Name {
+    static let fajrClubTriggerWakeMission = Notification.Name("com.fajrclub.notification.triggerWakeMission")
+}
+
+/// Custom Lock Screen / Dynamic Island AppIntent launched when the user taps
+/// "Wake Mission" on an iOS 26 AlarmKit alert. Opens FajrClub directly into the
+/// interactive Wake Mission sheet and stops the ringing tone.
+public struct StartWakeMissionIntent: LiveActivityIntent {
+    public static let title: LocalizedStringResource = "Start Fajr Wake Mission"
+    public static let description = IntentDescription("Opens FajrClub to complete your chosen Fajr wake mission and cancel the 30-second failsafe.")
+    public static var supportedModes: IntentModes { .foreground }
+
+    @Parameter(title: "Alarm ID")
+    public var alarmID: String
+
+    @Parameter(title: "Mission Type")
+    public var missionRawValue: String
+
+    public init() {
+        self.alarmID = ""
+        self.missionRawValue = WakeMissionType.morningDhikr.rawValue
+    }
+
+    public init(alarmID: String, mission: WakeMissionType) {
+        self.alarmID = alarmID
+        self.missionRawValue = mission.rawValue
+    }
+
+    public func perform() async throws -> some IntentResult {
+        let mission = WakeMissionType(rawValue: missionRawValue) ?? .morningDhikr
+        SharedAlarmStateStore.pendingMissionType = mission
+        SharedAlarmStateStore.pendingMissionTrigger = true
+
+        if let uuid = UUID(uuidString: alarmID) {
+            try? AlarmManager.shared.stop(id: uuid)
+        }
+
+        await MainActor.run {
+            NotificationCenter.default.post(name: .fajrClubTriggerWakeMission, object: mission.rawValue)
+        }
+
+        return .result()
+    }
+}
+
+/// Background AppIntent attached to AlarmKit's `stopIntent`.
+/// Because iOS 26 always presents a system Stop button on the Lock Screen, this intent
+/// verifies whether the user completed their Wake Mission; if dismissed early, it arms
+/// a 30-second re-ring failsafe timer (capped safely at 3 re-rings).
+public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
+    public static let title: LocalizedStringResource = "Fajr Alarm Failsafe Check"
+    public static let description = IntentDescription("Checks whether the Fajr wake mission was completed and arms a 30-second re-ring failsafe if skipped.")
+    public static var supportedModes: IntentModes { .background }
+
+    @Parameter(title: "Prayer Date")
+    public var prayerDateISO: String
+
+    @Parameter(title: "Mission Type")
+    public var missionRawValue: String
+
+    @Parameter(title: "Failsafe Enabled")
+    public var failsafeEnabled: Bool
+
+    public init() {
+        self.prayerDateISO = SharedAlarmStateStore.isoDayString()
+        self.missionRawValue = WakeMissionType.morningDhikr.rawValue
+        self.failsafeEnabled = true
+    }
+
+    public init(prayerDateISO: String, mission: WakeMissionType, failsafeEnabled: Bool) {
+        self.prayerDateISO = prayerDateISO
+        self.missionRawValue = mission.rawValue
+        self.failsafeEnabled = failsafeEnabled
+    }
+
+    public func perform() async throws -> some IntentResult {
+        let effectiveEnabled = failsafeEnabled && SharedAlarmStateStore.isFailsafeEnabled
+        guard effectiveEnabled else {
+            return .result()
+        }
+
+        if SharedAlarmStateStore.isMissionCompleted(forDateISO: prayerDateISO) {
+            return .result()
+        }
+
+        let retries = SharedAlarmStateStore.failsafeRetryCount
+        guard retries < 3 else {
+            // Safety cap reached — prevent infinite lockout
+            return .result()
+        }
+
+        let mission = WakeMissionType(rawValue: missionRawValue) ?? .morningDhikr
+        SharedAlarmStateStore.failsafeRetryCount = retries + 1
+        SharedAlarmStateStore.pendingMissionType = mission
+        SharedAlarmStateStore.pendingMissionTrigger = true
+
+        let failsafeID = UUID()
+        SharedAlarmStateStore.activeFailsafeAlarmID = failsafeID
+
+        let wakeButton = AlarmButton(
+            text: "Start Mission",
+            textColor: Color(red: 0.035, green: 0.047, blue: 0.071),
+            systemImageName: mission.sfSymbol
+        )
+
+        let alertPresentation: AlarmPresentation.Alert
+        if #available(iOS 26.1, *) {
+            alertPresentation = AlarmPresentation.Alert(
+                title: "Fajr Failsafe — Finish Wake Mission",
+                secondaryButton: wakeButton,
+                secondaryButtonBehavior: .custom
+            )
+        } else {
+            let legacyStop = AlarmButton(
+                text: "Stop",
+                textColor: .white,
+                systemImageName: "xmark.circle.fill"
+            )
+            alertPresentation = AlarmPresentation.Alert(
+                title: "Fajr Failsafe — Finish Wake Mission",
+                stopButton: legacyStop,
+                secondaryButton: wakeButton,
+                secondaryButtonBehavior: .custom
+            )
+        }
+
+        let countdownPresentation = AlarmPresentation.Countdown(
+            title: "Re-ringing in 30s — Complete Wake Mission"
+        )
+
+        let presentation = AlarmPresentation(
+            alert: alertPresentation,
+            countdown: countdownPresentation
+        )
+
+        let metadata = FajrAlarmMetadata(
+            kind: .failsafeReRing,
+            label: "Fajr Failsafe #\(retries + 1)",
+            mission: mission,
+            prayerDateISO: prayerDateISO,
+            failsafeEnabled: true
+        )
+
+        let attributes = AlarmAttributes<FajrAlarmMetadata>(
+            presentation: presentation,
+            metadata: metadata,
+            tintColor: Color(red: 0.898, green: 0.663, blue: 0.322)
+        )
+
+        let configuration = AlarmManager.AlarmConfiguration<FajrAlarmMetadata>.timer(
+            duration: 30,
+            attributes: attributes,
+            stopIntent: AlarmStoppedFailsafeIntent(
+                prayerDateISO: prayerDateISO,
+                mission: mission,
+                failsafeEnabled: true
+            ),
+            secondaryIntent: StartWakeMissionIntent(
+                alarmID: failsafeID.uuidString,
+                mission: mission
+            ),
+            sound: .default
+        )
+
+        _ = try? await AlarmManager.shared.schedule(id: failsafeID, configuration: configuration)
+        return .result()
+    }
+}
