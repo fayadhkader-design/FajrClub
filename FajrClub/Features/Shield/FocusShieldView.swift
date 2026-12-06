@@ -314,12 +314,57 @@ public struct FocusShieldView: View {
             .listRowBackground(FajrTheme.surface)
 
             if shield.config.bedtimeShieldEnabled {
-                DatePicker(
-                    "Starts At",
-                    selection: bedtimeDateBinding,
-                    displayedComponents: .hourAndMinute
-                )
+                Toggle(isOn: Binding(
+                    get: { shield.config.syncBedtimeToFajr && appState.subscriptionService.isPro },
+                    set: { newValue in
+                        if newValue && !appState.subscriptionService.isPro {
+                            appState.presentPaywall(headline: "Auto-sync your bedtime shield as Fajr shifts.")
+                            return
+                        }
+                        shield.config.syncBedtimeToFajr = newValue
+                        shield.config.sleepCycleTarget = appState.preferences.sleepCycleGoal
+                        syncShieldSchedules()
+                    }
+                )) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sync Bedtime to Fajr")
+                            Text("Adjusts automatically as Fajr shifts seasonally")
+                                .font(.footnote)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                        if !appState.subscriptionService.isPro {
+                            Spacer()
+                            FajrQuietBadge("Pro")
+                        }
+                    }
+                }
+                .tint(FajrTheme.accent)
                 .listRowBackground(FajrTheme.surface)
+
+                if shield.config.syncBedtimeToFajr && appState.subscriptionService.isPro {
+                    let fajrAlarm = appState.tomorrowSchedule.fajr.addingTimeInterval(Double(appState.preferences.fajrAlarmOffsetMinutes) * 60)
+                    let dynamicStart = FajrBedtimeCalculator.bedtime(
+                        forFajrAlarm: fajrAlarm,
+                        cycles: shield.config.sleepCycleTarget
+                    )
+                    HStack {
+                        Text("Starts Tonight")
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Spacer()
+                        Text(FajrDateFormatting.timeString(dynamicStart))
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                    .listRowBackground(FajrTheme.surface)
+                } else {
+                    DatePicker(
+                        "Starts At",
+                        selection: bedtimeDateBinding,
+                        displayedComponents: .hourAndMinute
+                    )
+                    .listRowBackground(FajrTheme.surface)
+                }
             }
 
             Toggle(isOn: Binding(
@@ -480,7 +525,9 @@ public struct FocusShieldView: View {
         shield.syncSchedules(
             todaySchedule: appState.todaySchedule,
             tomorrowSchedule: appState.tomorrowSchedule,
-            isPro: appState.subscriptionService.isPro
+            isPro: appState.subscriptionService.isPro,
+            excusedPaused: appState.preferences.excusedModeEnabled && appState.preferences.pauseShieldWhenExcused,
+            fajrOffsetMinutes: appState.preferences.fajrAlarmOffsetMinutes
         )
     }
 }
