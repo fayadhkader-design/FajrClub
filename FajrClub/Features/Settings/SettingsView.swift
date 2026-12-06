@@ -188,6 +188,13 @@ public struct SettingsView: View {
             }
             .listRowBackground(FajrTheme.surface)
 
+            Picker("Hijri Date Offset", selection: prefs.hijriDayOffset) {
+                ForEach(-2...2, id: \.self) { offset in
+                    Text(offset == 0 ? "Standard" : (offset > 0 ? "+\(offset)d" : "\(offset)d")).tag(offset)
+                }
+            }
+            .listRowBackground(FajrTheme.surface)
+
             Button {
                 showAdjustmentsSheet = true
             } label: {
@@ -243,6 +250,74 @@ public struct SettingsView: View {
             }
             .tint(FajrTheme.sage)
             .listRowBackground(FajrTheme.surface)
+
+            Toggle(isOn: prefs.jumuahReminderEnabled) {
+                Label("Friday Surah Al-Kahf Reminder", systemImage: "book.closed")
+            }
+            .tint(FajrTheme.accent)
+            .onChange(of: prefs.jumuahReminderEnabled.wrappedValue) { _, _ in
+                Task { await appState.syncNotifications() }
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            Toggle(isOn: prefs.sunnahFastRemindersEnabled) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Sunnah Fast Reminders", systemImage: "moon")
+                    Text("Evening nudge before Mondays, Thursdays, and White Days")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+            }
+            .tint(FajrTheme.sage)
+            .onChange(of: prefs.sunnahFastRemindersEnabled.wrappedValue) { _, newValue in
+                Task {
+                    if newValue && !appState.notificationService.isAuthorized {
+                        _ = await appState.notificationService.requestAuthorization()
+                    }
+                    await appState.syncNotifications()
+                }
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            Toggle(isOn: prefs.excusedModeEnabled) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Excused Mode", systemImage: "pause.circle")
+                    Text("Pause streaks for menstruation, travel, or illness")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+            }
+            .tint(FajrTheme.shieldSlate)
+            .onChange(of: prefs.excusedModeEnabled.wrappedValue) { _, newValue in
+                if newValue {
+                    markTodayExcusedInSwiftData()
+                }
+                appState.syncFocusShield()
+                Task {
+                    await appState.syncAlarms()
+                    await appState.syncNotifications()
+                }
+            }
+            .listRowBackground(FajrTheme.surface)
+
+            if prefs.excusedModeEnabled.wrappedValue {
+                Toggle("Pause Alarms While Excused", isOn: prefs.pauseAlarmsWhenExcused)
+                    .tint(FajrTheme.shieldSlate)
+                    .onChange(of: prefs.pauseAlarmsWhenExcused.wrappedValue) { _, _ in
+                        Task {
+                            await appState.syncAlarms()
+                            await appState.syncNotifications()
+                        }
+                    }
+                    .listRowBackground(FajrTheme.surface)
+
+                Toggle("Pause Focus Shield While Excused", isOn: prefs.pauseShieldWhenExcused)
+                    .tint(FajrTheme.shieldSlate)
+                    .onChange(of: prefs.pauseShieldWhenExcused.wrappedValue) { _, _ in
+                        appState.syncFocusShield()
+                    }
+                    .listRowBackground(FajrTheme.surface)
+            }
 
             Toggle(isOn: Binding(
                 get: { prefs.streakFreezeEnabled.wrappedValue && appState.subscriptionService.isPro },
@@ -393,6 +468,24 @@ public struct SettingsView: View {
     private func adjustmentsSummary(_ adj: PrayerAdjustments) -> String {
         let nonZero = [adj.fajr, adj.sunrise, adj.dhuhr, adj.asr, adj.maghrib, adj.isha].filter { $0 != 0 }.count
         return nonZero == 0 ? "None" : "\(nonZero) adjusted"
+    }
+
+    private func markTodayExcusedInSwiftData() {
+        let todayISO = SharedAlarmStateStore.isoDayString()
+        let descriptor = FetchDescriptor<DailyPrayerLog>(
+            predicate: #Predicate { $0.dateISO == todayISO }
+        )
+        let log: DailyPrayerLog
+        if let existing = try? modelContext.fetch(descriptor).first {
+            log = existing
+        } else {
+            let created = DailyPrayerLog(dateISO: todayISO, date: .now)
+            modelContext.insert(created)
+            log = created
+        }
+        log.isExcused = true
+        log.updatedAt = .now
+        try? modelContext.save()
     }
 
     private func resetLocalDeviceData() async {
