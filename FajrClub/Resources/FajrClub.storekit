@@ -1,0 +1,177 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : "https://fayadhkader-design.github.io/fajrclub-web/privacy.html"
+      }
+    ]
+  },
+  "identifier" : "F4C10B27-7A1E-4D19-8B2E-9A5E42027001",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "59.99",
+      "familyShareable" : false,
+      "internalID" : "FAJRCLUB_PRO_LIFETIME_01",
+      "localizations" : [
+        {
+          "description" : "One-time unlock for every FajrClub Pro wake mission, Live Activity, and unlimited MSA clubs forever.",
+          "displayName" : "FajrClub Pro Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "fajrclub_pro_lifetime",
+      "referenceName" : "FajrClub Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6740000001",
+    "_developerTeamID" : "FAJRCLUB01",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 786672000.0,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "FAJRCLUB_PRO_GROUP",
+      "localizations" : [
+        {
+          "customAppName" : "FajrClub",
+          "description" : "Unlock custom Wake Missions, Dynamic Island Ramadan Live Activities, and unlimited MSA Streak Clubs.",
+          "displayName" : "FajrClub Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "FajrClub Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+            {
+              "displayPrice" : "25.49",
+              "internalID" : "MSA_PARTNER_15OFF_01",
+              "numberOfPeriods" : 1,
+              "offerID" : "msa_partner_15off",
+              "paymentMode" : "payUpFront",
+              "referenceName" : "MSA Partner 15% Off",
+              "subscriptionPeriod" : "P1Y"
+            }
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "29.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "FAJRCLUB_PRO_ANNUAL_01",
+          "introductoryOffer" : {
+            "internalID" : "FAJRCLUB_ANNUAL_TRIAL_7D",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "7-day free trial, then $29.99/year. Cancel anytime in Apple ID Settings.",
+              "displayName" : "FajrClub Pro Annual",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "fajrclub_pro_annual",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "FajrClub Pro Annual",
+          "subscriptionGroupID" : "FAJRCLUB_PRO_GROUP",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "3.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "FAJRCLUB_PRO_WEEKLY_01",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Flexible weekly Ramadan Pass with full Pro wake missions and Suhoor/Iftar Live Activities.",
+              "displayName" : "Ramadan Pass Weekly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "fajrclub_pro_weekly",
+          "recurringSubscriptionPeriod" : "P1W",
+          "referenceName" : "Ramadan Pass Weekly",
+          "subscriptionGroupID" : "FAJRCLUB_PRO_GROUP",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
