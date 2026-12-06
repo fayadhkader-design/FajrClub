@@ -42,8 +42,10 @@ struct FajrLiveActivityWidget: Widget {
                                     .foregroundStyle(.white.opacity(0.75))
                             }
                         }
+                        let safeStart = context.state.ramadanWindowStart
+                        let safeEnd = max(safeStart.addingTimeInterval(60), context.state.ramadanWindowEnd)
                         ProgressView(
-                            timerInterval: context.state.ramadanWindowStart...context.state.ramadanWindowEnd,
+                            timerInterval: safeStart...safeEnd,
                             countsDown: false
                         )
                         .tint(emerald)
@@ -92,8 +94,10 @@ struct FajrLiveActivityWidget: Widget {
                                     .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.white.opacity(0.75))
                             }
+                            let safeStart = context.state.ramadanWindowStart
+                            let safeEnd = max(safeStart.addingTimeInterval(60), context.state.ramadanWindowEnd)
                             ProgressView(
-                                timerInterval: context.state.ramadanWindowStart...context.state.ramadanWindowEnd,
+                                timerInterval: safeStart...safeEnd,
                                 countsDown: false
                             )
                             .tint(emerald)
