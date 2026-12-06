@@ -12,13 +12,15 @@ struct NextPrayerTimelineProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (NextPrayerTimelineEntry) -> Void) {
-        let snapshot = SharedScheduleSnapshotStore.load() ?? .fallback(now: .now)
-        completion(NextPrayerTimelineEntry(date: .now, snapshot: snapshot))
+        let now = Date.now
+        let base = SharedScheduleSnapshotStore.load() ?? .fallback(now: now)
+        completion(NextPrayerTimelineEntry(date: now, snapshot: base.refreshed(for: now)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NextPrayerTimelineEntry>) -> Void) {
         let now = Date.now
-        let snapshot = SharedScheduleSnapshotStore.load() ?? .fallback(now: now)
+        let base = SharedScheduleSnapshotStore.load() ?? .fallback(now: now)
+        let snapshot = base.refreshed(for: now)
         var entries: [NextPrayerTimelineEntry] = [
             NextPrayerTimelineEntry(date: now, snapshot: snapshot)
         ]
@@ -27,6 +29,17 @@ struct NextPrayerTimelineProvider: TimelineProvider {
             entries.append(NextPrayerTimelineEntry(date: prayerEntry.time.addingTimeInterval(5), snapshot: snapshot))
         }
 
+        // Schedule a fresh rollover entry just after local midnight so widgets never go stale
+        if let nextMidnight = Calendar.current.nextDate(
+            after: now,
+            matching: DateComponents(hour: 0, minute: 0, second: 10),
+            matchingPolicy: .nextTime
+        ) {
+            let tomorrowSnapshot = base.refreshed(for: nextMidnight)
+            entries.append(NextPrayerTimelineEntry(date: nextMidnight, snapshot: tomorrowSnapshot))
+        }
+
+        entries.sort { $0.date < $1.date }
         let nextRefresh = Calendar.current.date(byAdding: .minute, value: 45, to: now) ?? now.addingTimeInterval(2700)
         completion(Timeline(entries: entries, policy: .after(nextRefresh)))
     }

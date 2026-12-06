@@ -38,6 +38,31 @@ public struct SharedScheduleSnapshot: Codable, Hashable, Sendable {
         return PrayerEntry(prayer: .fajr, time: tomorrowFajr)
     }
 
+    /// Recomputes today's and tomorrow's astronomical schedules locally if the stored
+    /// snapshot is from a previous calendar day (prevents widgets from counting up past Fajr).
+    public func refreshed(for now: Date, engine: PrayerEngine = PrayerEngine(), calendar: Calendar = .current) -> SharedScheduleSnapshot {
+        if calendar.isDate(schedule.date, inSameDayAs: now) && now < tomorrowFajr {
+            return self
+        }
+        let computed = engine.nextPrayer(
+            after: now,
+            location: schedule.location,
+            method: schedule.method,
+            madhhab: schedule.madhhab
+        )
+        let sameDay = calendar.isDate(schedule.date, inSameDayAs: now)
+        return SharedScheduleSnapshot(
+            generatedAt: now,
+            schedule: computed.today,
+            tomorrowFajr: computed.tomorrow.fajr,
+            fajrStreak: fajrStreak,
+            completedPrayersToday: sameDay ? completedPrayersToday : [],
+            fajrAlarmArmed: fajrAlarmArmed,
+            fajrAlarmTime: computed.tomorrow.fajr,
+            ramadanModeEnabled: ramadanModeEnabled
+        )
+    }
+
     public static func fallback(now: Date = .now) -> SharedScheduleSnapshot {
         let engine = PrayerEngine()
         let result = engine.nextPrayer(after: now, location: .chapelHill, method: .isna, madhhab: .shafi)
