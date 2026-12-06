@@ -53,6 +53,8 @@
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>FajrClub uses iOS Alarms to wake you reliably for Fajr and Suhoor even when your iPhone is in Silent Mode or Sleep Focus.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>FajrClub uses the camera solely on-device to scan a bathroom barcode for your optional Barcode Wake Mission. No photos or videos are saved or uploaded.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>FajrClub calculates your daily prayer times and Qibla direction 100% on-device. Your coordinates never leave your iPhone.</string>
 	<key>NSSupportsLiveActivities</key>

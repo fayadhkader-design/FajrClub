@@ -58,6 +58,7 @@ public struct DhikrStep: Identifiable, Sendable {
 /// and logs today's Fajr check-in.
 public struct WakeMissionSheet: View {
     public let mission: WakeMissionType
+    public let registeredBarcode: String?
     public let onCompleted: () -> Void
     public let onEmergencyDismiss: () -> Void
 
@@ -77,10 +78,12 @@ public struct WakeMissionSheet: View {
 
     public init(
         mission: WakeMissionType,
+        registeredBarcode: String? = nil,
         onCompleted: @escaping () -> Void,
         onEmergencyDismiss: @escaping () -> Void
     ) {
         self.mission = mission
+        self.registeredBarcode = registeredBarcode
         self.onCompleted = onCompleted
         self.onEmergencyDismiss = onEmergencyDismiss
     }
@@ -107,6 +110,8 @@ public struct WakeMissionSheet: View {
                     morningDhikrBody
                 case .wuduCheckIn:
                     wuduCheckInBody
+                case .barcodeScan:
+                    barcodeScanBody
                 case .quickMath:
                     quickMathBody
                 }
@@ -237,6 +242,22 @@ public struct WakeMissionSheet: View {
         }
         .padding(20)
         .fajrCard(elevated: true)
+    }
+
+    private var barcodeScanBody: some View {
+        VStack(spacing: 14) {
+            BarcodeScannerView(
+                title: "Scan Your Bathroom Barcode",
+                subtitle: registeredBarcode != nil
+                    ? "Walk to the sink and scan your registered toothpaste or soap barcode to disarm the failsafe."
+                    : "Scan any bathroom toothpaste, soap, or bottle barcode to prove you are out of bed.",
+                expectedCode: registeredBarcode
+            ) { _ in
+                onCompleted()
+            }
+        }
+        .padding(18)
+        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.45))
     }
 
     private var quickMathBody: some View {
