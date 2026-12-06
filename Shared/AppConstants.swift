@@ -31,6 +31,8 @@ public enum AppConstants {
         public static let wakeMissionURL = URL(string: "fajrclub://wake-mission")!
         public static let alarmTabURL = URL(string: "fajrclub://alarm")!
         public static let clubsTabURL = URL(string: "fajrclub://clubs")!
+        public static let shieldTabURL = URL(string: "fajrclub://shield")!
+        public static let shieldUnlockURL = URL(string: "fajrclub://shield-unlock")!
     }
 
     public enum Products {
