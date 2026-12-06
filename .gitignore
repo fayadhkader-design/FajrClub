@@ -1,0 +1,90 @@
+# ==============================================================================
+# FajrClub — Swift / Xcode / iOS / macOS / Secrets .gitignore
+# ==============================================================================
+
+# --- Xcode & Build Artifacts ---
+DerivedData/
+build/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+*.hmap
+*.moved-aside
+*.xccheckout
+*.xcscmblueprint
+timeline.xctimeline
+playground.xcworkspace
+
+# Xcode user-specific workspace & scheme state
+xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+
+# --- Swift Package Manager / Dependency Managers ---
+.build/
+.swiftpm/configuration/
+.swiftpm/xcode/xcuserdata/
+.swiftpm/xcode/package.xcworkspace/xcuserdata/
+Pods/
+Carthage/Build/
+Carthage/Checkouts/
+# Note: Keep Package.resolved committed for deterministic SPM builds.
+
+# --- Secrets, Environment Variables & Signing Credentials ---
+# NEVER commit private keys, certificates, provisioning profiles, or API secrets.
+.env
+.env.*
+!.env.example
+
+# Xcode secret configuration files (commit *.xcconfig.example templates only)
+Secrets.xcconfig
+Local.xcconfig
+*.secrets.xcconfig
+Config/Secrets.xcconfig
+Config/Local.xcconfig
+!*.xcconfig.example
+
+# Swift secret files (if generated locally)
+Secrets.swift
+APIKeys.swift
+SupabaseSecrets.swift
+
+# Apple Developer & App Store Connect credentials
+*.p8
+*.p12
+*.cer
+*.key
+*.pem
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+GoogleService-Info.plist
+
+# Fastlane outputs
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output/
+
+# --- macOS & Editor Noise ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

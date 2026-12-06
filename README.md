@@ -1,0 +1,88 @@
+# FajrClub (Private iOS Engineering Repository)
+
+> **Wake up for Fajr. Lock in for Ramadan.**
+> Privacy-first native iOS app featuring Silent-Mode Fajr `AlarmKit` wake-up, 100% on-device prayer times & Qibla, Lock Screen & Dynamic Island Ramadan countdowns, MSA & friend streak clubs, and a decoupled v1.1 `FamilyControls` Salah focus shield.
+
+- **Repository Visibility:** Private commercial source (`fayadhkader-design/fajrclub`)
+- **Public Showcase & Legal Hub:** [`fayadhkader-design/fajrclub-web`](https://github.com/fayadhkader-design/fajrclub-web) → [fayadhkader-design.github.io/fajrclub-web](https://fayadhkader-design.github.io/fajrclub-web/)
+- **Key Milestones:**
+  - **v1 App Store Launch Target:** January 15, 2027
+  - **v1.1 Salah Shield Target:** Before Monday, February 8, 2027 (**1 Ramadan 1448 AH**; 1st Taraweeh Sunday evening Feb 7, 2027)
+
+---
+
+## Product Vision & Non-Negotiables
+
+Most Muslim prayer apps suffer from two chronic failures: aggressive ad networks / location data brokers, and Fajr alarms that silently fail when iOS is on Silent Mode or Focus. FajrClub is built around three core principles:
+
+1. **Silent-Mode Fajr Reliability (`AlarmKit`):** Uses iOS 26's native `AlarmKit` to pierce Silent Mode and Focus without requiring restricted Critical Alert entitlements, paired with an App Intent wake mission and a 30-second anti-snooze re-ring failsafe.
+2. **Anti-Pay-to-Pray Privacy Pledge:** Zero ads, zero data brokers, and GPS coordinates **never leave the device**. Ad-free local prayer times, Qibla compass, basic Silent-Mode Fajr alarm, and 1 shielded app (in v1.1) stay **free forever**.
+3. **Community Accountability Built for Ramadan 2027:** Frictionless 6-character join-code MSA & friend Fajr streak clubs with a 20% net revenue share donated back to participating university MSA Ramadan Iftar funds.
+
+---
+
+## Native iOS 26/27 Architecture & Stack
+
+| Layer | Technology | Engineering Guardrail |
+|---|---|---|
+| **UI & App Shell** | SwiftUI (iOS 26+ baseline), `@Observable`, Swift Concurrency | 100% native Apple surfaces (Guideline 4.2); zero third-party UI kits. |
+| **Prayer & Qibla Engine** | `Adhan-Swift` + `CoreLocation` (`CLHeading`) | 100% offline astronomical calculation; coordinates stay strictly on-device. |
+| **Silent-Mode Fajr Alarm** | `AlarmKit` + `AppIntents` | Pierces Silent Mode/Focus. Because iOS mandates an unremovable Lock Screen Stop button, wake missions launch via custom App Intent + a 30s re-ring failsafe. |
+| **Live Surfaces** | `ActivityKit` + `WidgetKit` | Lock Screen & Dynamic Island countdowns for next prayer and Ramadan Suhoor/Iftar. |
+| **Local Storage** | `SwiftData` | Local device persistence (and optional `.private` iCloud sync only). **No `CKShare`** — SwiftData does not natively support shared CloudKit zones. |
+| **MSA & Friend Clubs** | Supabase (`supabase-swift`, Postgres + RLS) | 6-char join codes (`UNC27F`), anonymous/display-name streak check-ins, zero GPS stored. |
+| **Salah Shield *(v1.1)*** | `FamilyControls`, `ManagedSettings`, `ManagedSettingsUI`, `DeviceActivity` | **Decoupled from v1** so Apple's 2–4+ week entitlement review never blocks Jan 15 launch. Respects static `ShieldConfiguration` + no-`openURL` `ShieldAction` limits. |
+| **Monetization & Paywalls** | `RevenueCat` (StoreKit 2) + `Superwall` | Multi-page onboarding quiz paywall + typed `affiliate_code` subscriber attribute + 1 shared 15%-off Apple Promotional Offer for unlimited MSA/creator codes. |
+| **On-Device AI** | **Intentionally omitted in v1/v1.1** | Apple Intelligence (`Foundation Models`) excludes ~55–65% of active US iPhones (iPhone 13/14/base 15). Deterministic Swift delivers ~$0 marginal COGS on every iOS 26 device. |
+
+---
+
+## Local Development Requirements
+
+- **Xcode:** `Xcode 26.6` (Build `17F113`) — verified installed locally
+- **SDK:** `iOS 26.5 SDK` (`iphoneos26.5`) — verified installed locally
+- **Package Manager:** Swift Package Manager (SPM) only — no CocoaPods or Carthage
+- **Physical Device Requirement:** An iOS 26+ iPhone is required to validate `AlarmKit` silent-mode bypass, Dynamic Island Live Activities, magnetometer Qibla alignment, StoreKit Sandbox purchases, and v1.1 `FamilyControls` shielding.
+
+---
+
+## Planned Repository Structure
+
+Currently initialized as a lean documentation & planning scaffold (<500 KB) prior to Xcode target generation:
+
+```text
+fajrclub/
+├── .gitignore
+├── README.md
+├── docs/
+│   ├── MVP_BLUEPRINT.md          # Complete v1 (Jan 15) + v1.1 (pre-Feb 8) product & build plan
+│   └── DAY1_APPLE_CHECKLIST.md   # Apple Developer, FamilyControls, RevenueCat, Superwall & Review runbook
+├── Config/                       # (Planned) Secrets.xcconfig.example (tracked) + Secrets.xcconfig (ignored)
+├── FajrClub/                     # (Planned) Main SwiftUI iOS target
+│   ├── App/                      # Entry point, AppIntents, BGAppRefreshTask
+│   ├── Features/                 # Prayer, Alarm, Qibla, Clubs, Onboarding, Shield (v1.1)
+│   ├── Core/                     # SwiftData models, Adhan service, Supabase client, RevenueCat wrapper
+│   └── Resources/                # PrivacyInfo.xcprivacy, alarm audio assets, localization
+├── FajrClubWidgets/              # (Planned) WidgetKit + ActivityKit Live Activities extension
+├── FajrClubMonitor/              # (Planned v1.1) DeviceActivityMonitor extension
+├── FajrClubShieldConfig/         # (Planned v1.1) ShieldConfigurationDataSource extension
+├── FajrClubShieldAction/         # (Planned v1.1) ShieldActionDelegate extension
+└── supabase/                     # (Planned) SQL migrations & RLS policies for streak clubs
+```
+
+---
+
+## Security & Secret Hygiene Rules
+
+1. **Zero Secrets in Git:** Never commit `.env`, `Secrets.xcconfig`, `.p8` App Store Connect keys, `.p12` certificates, `.mobileprovision` profiles, RevenueCat secret API keys, or Supabase `service_role` keys.
+2. **Client Config Pattern:** Store client-safe public keys (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `REVENUECAT_PUBLIC_IOS_KEY`, `SUPERWALL_PUBLIC_API_KEY`) only in a gitignored `Config/Secrets.xcconfig` copied from a committed `Config/Secrets.xcconfig.example`, referenced via `Info.plist` build variables.
+3. **Supabase RLS Mandatory:** Every Postgres table (`clubs`, `club_members`, `fajr_checkins`, `affiliate_codes`) must have Row-Level Security enabled and tested before the first TestFlight build. Never bundle `service_role` credentials in the app.
+4. **Strict Location Privacy:** `CLLocation` coordinates are consumed exclusively in-memory by `Adhan-Swift` and `CoreLocation` Qibla math; never log coordinates to analytics, crash reports, or Supabase.
+5. **Pre-Push Sanity Check:** Run `git status` and `git diff --cached` before every commit/push, and verify the remote remains private (`fayadhkader-design/fajrclub`).
+
+---
+
+## Documentation Index
+
+- **[docs/MVP_BLUEPRINT.md](docs/MVP_BLUEPRINT.md)** — Full v1 & v1.1 scope, Free vs. Pro split, 6-screen UX flow, 6-week solo build calendar (Dec 6 → Feb 8, 2027), and MSA outreach milestones.
+- **[docs/DAY1_APPLE_CHECKLIST.md](docs/DAY1_APPLE_CHECKLIST.md)** — Day-1 Apple Developer & Small Business Program setup, 5-target Bundle ID architecture, multi-extension `FamilyControls` submissions, RevenueCat/Superwall affiliate config, and App Store Review compliance checklist.
