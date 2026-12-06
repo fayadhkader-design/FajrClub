@@ -281,7 +281,9 @@ public final class FajrAlarmService {
             return
         }
 
-        let upcomingDays = (0..<7).compactMap { offset in
+        // Include yesterday (-1) so enabling Tahajjud after midnight (e.g. 12:30 AM)
+        // still captures tonight's Last Third of Night before Fajr.
+        let upcomingDays = (-1..<7).compactMap { offset in
             Calendar.current.date(byAdding: .day, value: offset, to: now)
         }
 
@@ -290,7 +292,7 @@ public final class FajrAlarmService {
         var tahajjudTargets: [(Date, String)] = []
         var extraPrayerTargets: [(Prayer, Date, String)] = []
 
-        for (dayIndex, day) in upcomingDays.enumerated() {
+        for day in upcomingDays {
             let schedule = engine.schedule(
                 for: day,
                 location: location,
@@ -318,11 +320,11 @@ public final class FajrAlarmService {
             if effectiveTahajjud {
                 let tahajjudDate = schedule.lastThirdOfNight
                 if tahajjudDate > now.addingTimeInterval(15) {
-                    tahajjudTargets.append((tahajjudDate, dayISO))
+                    tahajjudTargets.append((tahajjudDate, SharedAlarmStateStore.isoDayString(for: tahajjudDate)))
                 }
             }
 
-            if !effectiveExtraPrayers.isEmpty && dayIndex < 3 {
+            if !effectiveExtraPrayers.isEmpty && extraPrayerTargets.count < 12 {
                 for prayer in Prayer.allCases where effectiveExtraPrayers.contains(prayer) {
                     let prayerDate = schedule.time(for: prayer)
                     if prayerDate > now.addingTimeInterval(15) {
