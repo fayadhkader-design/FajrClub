@@ -7,8 +7,8 @@ public struct QiblaView: View {
     @Query(sort: \DailyPrayerLog.dateISO, order: .reverse) private var logs: [DailyPrayerLog]
 
     private enum Mode: String, CaseIterable {
-        case compass = "Qibla Compass"
-        case tracker = "30-Day Tracker"
+        case compass = "Compass"
+        case tracker = "30-Day Log"
     }
 
     @State private var selectedMode: Mode = .compass
@@ -27,23 +27,24 @@ public struct QiblaView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
+                    VStack(spacing: 20) {
                         if selectedMode == .compass {
                             compassSection
                         } else {
-                            ramadanTrackerSection
+                            logSection
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 28)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 6)
+                    .padding(.bottom, 32)
                 }
             }
         }
-        .navigationTitle("Qibla & Tracker")
+        .navigationTitle("Qibla")
         .navigationBarTitleDisplayMode(.large)
         .onAppear {
             appState.locationService.startCompassUpdates()
@@ -61,7 +62,7 @@ public struct QiblaView: View {
         }
     }
 
-    // MARK: - Qibla Compass
+    // MARK: - Architectural Qibla Compass
 
     private var compassSection: some View {
         let loc = appState.locationService
@@ -70,97 +71,142 @@ public struct QiblaView: View {
         let distanceKm = Int(loc.distanceToKaabaKm.rounded())
         let distanceMiles = Int(loc.distanceToKaabaMiles.rounded())
 
-        return VStack(spacing: 16) {
-            HStack {
-                FajrStatusPill(
-                    aligned ? "Aligned with Kaaba" : turnHintText(delta: loc.relativeAngleToQibla),
-                    systemImage: aligned ? "checkmark.seal.fill" : "safari.fill",
-                    tint: aligned ? FajrTheme.emerald : FajrTheme.horizonGold
-                )
+        return VStack(spacing: 22) {
+            // Alignment cue & city
+            HStack(alignment: .firstTextBaseline) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(aligned ? FajrTheme.sage : FajrTheme.accent)
+                        .frame(width: 7, height: 7)
+                    Text(aligned ? "Aligned with Qibla" : turnHintText(delta: loc.relativeAngleToQibla))
+                        .font(.subheadline.weight(.medium).monospacedDigit())
+                        .foregroundStyle(aligned ? FajrTheme.sage : FajrTheme.textPrimary)
+                }
                 Spacer()
                 Text(loc.activeLocation.cityName)
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.horizontal, 4)
 
-            // Precision Dial
+            // Precision Matte Compass Dial (Zero neon glow, bespoke Kaaba vector)
             ZStack {
                 Circle()
-                    .fill(FajrTheme.surfaceElevated)
-                    .frame(width: 280, height: 280)
+                    .fill(FajrTheme.surface)
+                    .frame(width: 274, height: 274)
                     .overlay(
                         Circle()
                             .stroke(
-                                aligned ? FajrTheme.emerald : FajrTheme.horizonGold.opacity(0.35),
-                                lineWidth: aligned ? 3.5 : 1.5
+                                aligned ? FajrTheme.sage : FajrTheme.separator,
+                                lineWidth: aligned ? 2 : 1
                             )
                     )
-                    .shadow(color: (aligned ? FajrTheme.emerald : FajrTheme.horizonGold).opacity(0.22), radius: 22)
 
-                // Cardinal Compass Ring rotated opposite to device heading
+                // Hairline inner reference ring & subtle crosshairs
+                Circle()
+                    .stroke(FajrTheme.separator, lineWidth: 0.5)
+                    .frame(width: 196, height: 196)
+
+                Rectangle()
+                    .fill(FajrTheme.separator)
+                    .frame(width: 0.5, height: 180)
+                Rectangle()
+                    .fill(FajrTheme.separator)
+                    .frame(width: 180, height: 0.5)
+
+                // Top alignment index notch (device forward axis)
+                Capsule()
+                    .fill(aligned ? FajrTheme.sage : FajrTheme.textPrimary)
+                    .frame(width: 2.5, height: 12)
+                    .offset(y: -144)
+
+                // Rotating compass ring
                 ZStack {
                     ForEach(0..<36, id: \.self) { tick in
                         let isMajor = tick % 9 == 0
                         Rectangle()
-                            .fill(isMajor ? FajrTheme.textPrimary.opacity(0.75) : FajrTheme.textMuted.opacity(0.45))
-                            .frame(width: isMajor ? 2.5 : 1, height: isMajor ? 14 : 7)
+                            .fill(isMajor ? FajrTheme.textSecondary : FajrTheme.textTertiary.opacity(0.45))
+                            .frame(width: isMajor ? 1.5 : 0.75, height: isMajor ? 12 : 6)
                             .offset(y: -124)
                             .rotationEffect(.degrees(Double(tick) * 10))
                     }
 
-                    cardinalLabel("N", angle: 0, color: FajrTheme.coralWarning)
-                    cardinalLabel("E", angle: 90, color: FajrTheme.textSecondary)
-                    cardinalLabel("S", angle: 180, color: FajrTheme.textSecondary)
-                    cardinalLabel("W", angle: 270, color: FajrTheme.textSecondary)
+                    cardinalLabel("N", angle: 0, color: FajrTheme.destructive)
+                    cardinalLabel("E", angle: 90, color: FajrTheme.textTertiary)
+                    cardinalLabel("S", angle: 180, color: FajrTheme.textTertiary)
+                    cardinalLabel("W", angle: 270, color: FajrTheme.textTertiary)
 
-                    // Kaaba Pointer fixed at true Qibla bearing on the compass rose
-                    VStack(spacing: 2) {
-                        Image(systemName: "building.columns.fill")
-                            .font(.title3)
-                            .foregroundStyle(aligned ? FajrTheme.emerald : FajrTheme.horizonGold)
-                        TrianglePointer()
-                            .fill(aligned ? FajrTheme.emerald : FajrTheme.horizonGold)
-                            .frame(width: 14, height: 74)
+                    // Qibla needle with bespoke Kaaba glyph
+                    VStack(spacing: 4) {
+                        KaabaGlyph(size: 20, accentColor: aligned ? FajrTheme.sage : FajrTheme.accent)
+                        Capsule()
+                            .fill(aligned ? FajrTheme.sage : FajrTheme.accent)
+                            .frame(width: 2.5, height: 68)
                         Spacer()
                     }
-                    .frame(height: 236)
+                    .frame(height: 232)
                     .rotationEffect(.degrees(bearing))
                 }
                 .rotationEffect(.degrees(-loc.headingDegrees))
                 .animation(.interpolatingSpring(stiffness: 140, damping: 20), value: loc.headingDegrees)
 
-                // Center hub readout
-                VStack(spacing: 3) {
+                // Center bearing readout
+                VStack(spacing: 2) {
                     Text(String(format: "%.1f°", bearing))
-                        .font(.system(size: 26, weight: .bold, design: .monospaced))
-                        .foregroundStyle(aligned ? FajrTheme.emerald : FajrTheme.textPrimary)
+                        .font(.title2.weight(.light).monospacedDigit())
+                        .foregroundStyle(aligned ? FajrTheme.sage : FajrTheme.textPrimary)
                     Text(cardinalDirection(for: bearing))
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FajrTheme.horizonGold)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
-                .frame(width: 102, height: 102)
-                .background(Circle().fill(FajrTheme.obsidian))
-                .overlay(Circle().stroke(FajrTheme.borderStrong, lineWidth: 1))
+                .frame(width: 96, height: 96)
+                .background(Circle().fill(FajrTheme.canvas))
+                .overlay(Circle().stroke(FajrTheme.separator, lineWidth: 0.75))
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
 
-            // Metrics Row
-            HStack(spacing: 10) {
-                metricTile(title: "KAABA BEARING", value: String(format: "%.1f° %@", bearing, cardinalDirection(for: bearing)), icon: "safari.fill")
-                metricTile(title: "DISTANCE", value: "\(distanceKm.formatted()) km", subtitle: "\(distanceMiles.formatted()) mi", icon: "globe.europe.africa.fill")
+            // Single Grouped Telemetry Strip
+            HStack(spacing: 0) {
+                VStack(spacing: 3) {
+                    Text("Bearing")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                    Text(String(format: "%.1f° %@", bearing, cardinalDirection(for: bearing)))
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textPrimary)
+                }
+                .frame(maxWidth: .infinity)
+
+                Rectangle()
+                    .fill(FajrTheme.separator)
+                    .frame(width: 0.5, height: 34)
+
+                VStack(spacing: 3) {
+                    Text("Distance to Makkah")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                    Text("\(distanceKm.formatted()) km")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Text("\(distanceMiles.formatted()) mi")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textTertiary)
+                }
+                .frame(maxWidth: .infinity)
             }
+            .padding(.vertical, 16)
+            .fajrGroup()
 
-            // Simulator / Manual Heading Helper when magnetometer is unavailable
             if !loc.isHeadingAvailable {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Label("Simulator Heading Preview", systemImage: "iphone.radiowaves.left.and.right")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(FajrTheme.horizonGold)
+                        Text("Heading Preview")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(FajrTheme.textPrimary)
                         Spacer()
                         Text(String(format: "%.0f°", loc.headingDegrees))
-                            .font(.system(.caption, design: .monospaced, weight: .bold))
-                            .foregroundStyle(FajrTheme.textPrimary)
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(FajrTheme.accent)
                     }
                     Slider(
                         value: Binding(
@@ -169,53 +215,34 @@ public struct QiblaView: View {
                         ),
                         in: 0...359
                     )
-                    .tint(FajrTheme.horizonGold)
-                    Text("On physical iPhone, live CoreLocation magnetometer updates automatically with haptic alignment lock at ±3°.")
-                        .font(.caption2)
+                    .tint(FajrTheme.accent)
+                    Text("Live compass updates automatically on an iPhone with haptic alignment feedback.")
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
-                .padding(14)
-                .fajrCard()
+                .padding(16)
+                .fajrGroup()
             } else {
-                Text("Hold iPhone flat away from magnets for true-north Kaaba alignment (21.4225° N, 39.8262° E). Coordinates never leave your device.")
-                    .font(.caption2)
-                    .foregroundStyle(FajrTheme.textSecondary)
+                Text("Hold your iPhone flat and away from magnets for accurate alignment.")
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textTertiary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 12)
             }
         }
     }
 
     private func cardinalLabel(_ text: String, angle: Double, color: Color) -> some View {
         Text(text)
-            .font(.caption.weight(.heavy))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(color)
             .offset(y: -102)
             .rotationEffect(.degrees(angle))
     }
 
-    private func metricTile(title: String, value: String, subtitle: String? = nil, icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon)
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(FajrTheme.textMuted)
-            Text(value)
-                .font(.system(.headline, design: .monospaced, weight: .bold))
-                .foregroundStyle(FajrTheme.textPrimary)
-            if let subtitle {
-                Text(subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .fajrCard()
-    }
+    // MARK: - 30-Day Fajr & Fasting Log
 
-    // MARK: - 30-Day Ramadan & Fajr Tracker
-
-    private var ramadanTrackerSection: some View {
+    private var logSection: some View {
         let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
         let currentStreak = StreakCalculator.currentFajrStreak(
             logsByISO: map,
@@ -236,198 +263,190 @@ public struct QiblaView: View {
         }
         let fajrPercent = Int((Double(fajr30Count) / 30.0 * 100.0).rounded())
 
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                metricTile(title: "CURRENT FAJR STREAK", value: "\(currentStreak) days", subtitle: appState.streakFreezeActive ? "Weekly Freeze Active" : nil, icon: "flame.fill")
-                metricTile(title: "BEST STREAK", value: "\(bestStreak) days", icon: "trophy.fill")
-            }
+        return VStack(alignment: .leading, spacing: 20) {
+            // Single Calm Summary Strip
+            VStack(spacing: 14) {
+                HStack(spacing: 0) {
+                    summaryColumn(value: "\(currentStreak)d", label: "Fajr Streak", tint: FajrTheme.accent)
+                    Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 32)
+                    summaryColumn(value: "\(bestStreak)d", label: "Best", tint: FajrTheme.textPrimary)
+                    Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 32)
+                    summaryColumn(value: "\(fajrPercent)%", label: "30-Day Rate", tint: FajrTheme.sage)
+                }
 
-            // 30-Day Ramadan & Salah Analytics Summary
-            VStack(alignment: .leading, spacing: 12) {
+                FajrHairline()
+
                 HStack {
-                    Text("30-DAY CONSISTENCY ANALYTICS")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
+                    Text("\(totalPrayers30) of 150 prayers · \(fasts30Count) fasts")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textSecondary)
                     Spacer()
                     if appState.streakFreezeActive {
-                        FajrStatusPill("Streak Freeze On", systemImage: "snowflake", tint: FajrTheme.emerald)
+                        Label("Freeze On", systemImage: "snowflake")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(FajrTheme.sage)
                     } else if !appState.subscriptionService.isPro {
-                        Button("Unlock Freeze") {
-                            appState.presentPaywall(headline: "Protect your Fajr streak with Weekly Freeze")
+                        Button("Weekly Freeze") {
+                            appState.presentPaywall(headline: "Protect your streak with a weekly freeze.")
                         }
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.horizonGold)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(FajrTheme.accent)
                     }
                 }
-
-                ProgressView(value: Double(fajr30Count), total: 30)
-                    .tint(FajrTheme.horizonGold)
-
-                HStack(spacing: 10) {
-                    analyticsPill(value: "\(fajrPercent)%", label: "Fajr Rate", tint: FajrTheme.horizonGold)
-                    analyticsPill(value: "\(totalPrayers30)/150", label: "5-Salah", tint: FajrTheme.textPrimary)
-                    analyticsPill(value: "\(fasts30Count)d", label: "Fasted", tint: FajrTheme.emerald)
-                }
+                .padding(.horizontal, 16)
             }
-            .padding(16)
-            .fajrCard(elevated: true)
+            .padding(.vertical, 16)
+            .fajrGroup()
 
-            // 1-Tap Fasting Log for Today
+            // Today's Fast Toggle Row
             HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Ramadan / Sunnah Fast Today")
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Fasting Today")
+                        .font(.body)
                         .foregroundStyle(FajrTheme.textPrimary)
-                    Text("Stored strictly on-device via SwiftData")
-                        .font(.caption)
+                    Text("Log Ramadan or Sunnah fasts")
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
                 Spacer()
                 Button {
                     toggleFastedToday()
                 } label: {
-                    Label(
-                        todayLog?.fastedToday == true ? "Fasted" : "Log Fast",
-                        systemImage: todayLog?.fastedToday == true ? "checkmark.circle.fill" : "moon.fill"
-                    )
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(todayLog?.fastedToday == true ? FajrTheme.obsidian : FajrTheme.emerald)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(todayLog?.fastedToday == true ? FajrTheme.emerald : FajrTheme.emerald.opacity(0.16))
-                    .clipShape(Capsule())
+                    HStack(spacing: 6) {
+                        Image(systemName: todayLog?.fastedToday == true ? "checkmark.circle.fill" : "circle")
+                            .font(.body)
+                        Text(todayLog?.fastedToday == true ? "Logged" : "Log Fast")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(todayLog?.fastedToday == true ? FajrTheme.sage : FajrTheme.accent)
                 }
                 .buttonStyle(.plain)
             }
             .padding(16)
-            .fajrCard(elevated: true)
+            .fajrGroup()
 
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("ROLLING 30-DAY FAJR & FASTING HEATMAP")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
-                    Spacer()
-                    Text("Tap day to edit")
-                        .font(.caption2)
-                        .foregroundStyle(FajrTheme.textMuted)
-                }
+            // Real Calendar 30-Day Grid
+            VStack(alignment: .leading, spacing: 10) {
+                FajrSectionTitle("Last 30 Days", trailing: "Tap a day to edit")
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                    ForEach(Array(days.enumerated()), id: \.offset) { index, date in
-                        let iso = SharedAlarmStateStore.isoDayString(for: date)
-                        let log = map[iso]
-                        let fajr = log?.fajrCompleted ?? false
-                        let fasted = log?.fastedToday ?? false
+                VStack(alignment: .leading, spacing: 14) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(days, id: \.self) { date in
+                            let iso = SharedAlarmStateStore.isoDayString(for: date)
+                            let log = map[iso]
+                            let fajr = log?.fajrCompleted ?? false
+                            let fasted = log?.fastedToday ?? false
+                            let isToday = iso == todayISO
+                            let dayNum = Calendar.current.component(.day, from: date)
 
-                        Button {
-                            HapticEngine.selection()
-                            editingDayDate = date
-                        } label: {
-                            VStack(spacing: 4) {
-                                Text("\(index + 1)")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(fajr ? FajrTheme.obsidian : FajrTheme.textSecondary)
-                                if fasted {
-                                    Image(systemName: "moon.fill")
-                                        .font(.system(size: 8))
-                                        .foregroundStyle(fajr ? FajrTheme.obsidian : FajrTheme.emerald)
+                            Button {
+                                HapticEngine.selection()
+                                editingDayDate = date
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text("\(dayNum)")
+                                        .font(.footnote.weight(isToday || fajr ? .semibold : .regular).monospacedDigit())
+                                        .foregroundStyle(fajr ? FajrTheme.onAccent : FajrTheme.textPrimary)
+                                    Circle()
+                                        .fill(fasted ? (fajr ? FajrTheme.onAccent : FajrTheme.sage) : Color.clear)
+                                        .frame(width: 4, height: 4)
                                 }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 44)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(fajr ? FajrTheme.accent : FajrTheme.surfaceElevated)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(isToday && !fajr ? FajrTheme.accent : Color.clear, lineWidth: 1.25)
+                                )
                             }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(fajr ? FajrTheme.horizonGold : FajrTheme.surfaceElevated)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(fasted ? FajrTheme.emerald : FajrTheme.border, lineWidth: fasted ? 1.5 : 1)
-                            )
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(date.formatted(.dateTime.month(.abbreviated).day())), \(fajr ? "Fajr prayed" : "Fajr not logged")\(fasted ? ", fasted" : "")")
                         }
-                        .buttonStyle(.plain)
+                    }
+
+                    HStack(spacing: 16) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(FajrTheme.accent)
+                                .frame(width: 8, height: 8)
+                            Text("Fajr prayed")
+                                .font(.caption)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(FajrTheme.sage)
+                                .frame(width: 6, height: 6)
+                            Text("Fasted")
+                                .font(.caption)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
                     }
                 }
-
-                HStack(spacing: 16) {
-                    Label("Gold = Fajr Logged", systemImage: "square.fill")
-                        .font(.caption2)
-                        .foregroundStyle(FajrTheme.horizonGold)
-                    Label("Emerald Ring = Fasted", systemImage: "moon.fill")
-                        .font(.caption2)
-                        .foregroundStyle(FajrTheme.emerald)
-                }
+                .padding(16)
+                .fajrGroup()
             }
-            .padding(16)
-            .fajrCard()
         }
     }
 
-    private func analyticsPill(value: String, label: String, tint: Color) -> some View {
+    private func summaryColumn(value: String, label: String, tint: Color) -> some View {
         VStack(spacing: 3) {
             Text(value)
-                .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                .font(FajrType.metricValue)
                 .foregroundStyle(tint)
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(FajrTheme.textMuted)
+                .font(.caption)
+                .foregroundStyle(FajrTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 9)
-        .background(FajrTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func dayLogEditorSheet(for date: Date) -> some View {
         let iso = SharedAlarmStateStore.isoDayString(for: date)
         let log = logs.first(where: { $0.dateISO == iso })
         return NavigationStack {
-            ZStack {
-                FajrDawnCanvas()
-                List {
-                    Section("5 Daily Prayers") {
-                        ForEach(Prayer.allCases) { prayer in
-                            let done = log?.isCompleted(prayer) ?? false
-                            Button {
-                                toggleLog(date: date, iso: iso, prayer: prayer)
-                            } label: {
-                                HStack {
-                                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(done ? FajrTheme.emerald : FajrTheme.textMuted)
-                                    Text(prayer.displayName)
-                                        .foregroundStyle(FajrTheme.textPrimary)
-                                    Spacer()
-                                    Text(prayer.arabicName)
-                                        .font(.caption)
-                                        .foregroundStyle(FajrTheme.textSecondary)
-                                }
-                            }
-                            .listRowBackground(FajrTheme.surface)
-                        }
-                    }
-
-                    Section("Fasting") {
+            Form {
+                Section("Prayers") {
+                    ForEach(Prayer.allCases) { prayer in
+                        let done = log?.isCompleted(prayer) ?? false
                         Button {
-                            toggleFast(date: date, iso: iso)
+                            toggleLog(date: date, iso: iso, prayer: prayer)
                         } label: {
-                            HStack {
-                                Image(systemName: (log?.fastedToday == true) ? "moon.fill" : "moon")
-                                    .foregroundStyle((log?.fastedToday == true) ? FajrTheme.emerald : FajrTheme.textMuted)
-                                Text("Fasted on this day")
+                            HStack(spacing: 12) {
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(done ? FajrTheme.sage : FajrTheme.textTertiary)
+                                Text(prayer.displayName)
                                     .foregroundStyle(FajrTheme.textPrimary)
                                 Spacer()
-                                if log?.fastedToday == true {
-                                    Text("Logged")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(FajrTheme.emerald)
-                                }
+                                Text(prayer.arabicName)
+                                    .font(.subheadline)
+                                    .foregroundStyle(FajrTheme.textSecondary)
                             }
                         }
                         .listRowBackground(FajrTheme.surface)
                     }
                 }
-                .scrollContentBackground(.hidden)
+
+                Section("Fasting") {
+                    Button {
+                        toggleFast(date: date, iso: iso)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: (log?.fastedToday == true) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle((log?.fastedToday == true) ? FajrTheme.sage : FajrTheme.textTertiary)
+                            Text("Fasted on this day")
+                                .foregroundStyle(FajrTheme.textPrimary)
+                            Spacer()
+                        }
+                    }
+                    .listRowBackground(FajrTheme.surface)
+                }
             }
+            .scrollContentBackground(.hidden)
+            .background(FajrDawnCanvas())
             .navigationTitle(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -436,7 +455,6 @@ public struct QiblaView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private func toggleLog(date: Date, iso: String, prayer: Prayer) {
@@ -499,16 +517,5 @@ public struct QiblaView: View {
                           "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
         let idx = Int((degrees + 11.25) / 22.5) % 16
         return directions[idx]
-    }
-}
-
-private struct TrianglePointer: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.closeSubpath()
-        return path
     }
 }
