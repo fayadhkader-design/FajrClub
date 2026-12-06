@@ -18,7 +18,10 @@ public struct TodayView: View {
 
     private var fajrStreak: Int {
         let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
-        return StreakCalculator.currentFajrStreak(logsByISO: map)
+        return StreakCalculator.currentFajrStreak(
+            logsByISO: map,
+            allowWeeklyFreeze: appState.streakFreezeActive
+        )
     }
 
     public var body: some View {
@@ -40,6 +43,7 @@ public struct TodayView: View {
                         headerStrip
                         heroCountdownCard(now: now, nextEntry: nextEntry)
                         quickActionPills
+                        focusShieldQuickCard
                         if appState.preferences.ramadanModeEnabled {
                             ramadanBanner(now: now, ramadan: ramadan)
                         }
@@ -194,10 +198,21 @@ public struct TodayView: View {
                     Image(systemName: appState.liveActivityService.isActive ? "platter.filled.top.iphone" : "rectangle.inset.filled.and.person.filled")
                         .foregroundStyle(appState.liveActivityService.isActive ? FajrTheme.emerald : FajrTheme.horizonGold)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(appState.liveActivityService.isActive ? "Live Active" : "Live Activity")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Text(appState.liveActivityService.isActive ? "Tap to end" : "Lock Screen")
+                        HStack(spacing: 4) {
+                            Text(appState.liveActivityService.isActive ? "Live Active" : "Live Activity")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(FajrTheme.textPrimary)
+                            if !appState.subscriptionService.isPro && !appState.liveActivityService.isActive {
+                                Text("PRO")
+                                    .font(.system(size: 8, weight: .heavy))
+                                    .foregroundStyle(FajrTheme.obsidian)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(FajrTheme.horizonGold)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        Text(appState.liveActivityService.isActive ? "Tap to end" : "Dynamic Island")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(FajrTheme.textSecondary)
                     }
@@ -211,6 +226,44 @@ public struct TodayView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private var focusShieldQuickCard: some View {
+        let shield = appState.focusShieldService
+        return Button {
+            HapticEngine.light()
+            appState.showFocusShieldSheet = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: shield.isShieldEngaged ? "lock.shield.fill" : "shield.lefthalf.filled")
+                    .font(.title3)
+                    .foregroundStyle(shield.isShieldEngaged ? FajrTheme.horizonGold : FajrTheme.emerald)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(shield.isShieldEngaged
+                         ? (shield.activeReason?.shieldTitle ?? "Salah Shield Active")
+                         : "Salah & Pre-Fajr Focus Shield")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Text(shield.isShieldEngaged
+                         ? "Tap to check in or lift your shield"
+                         : (shield.activeScheduleCount > 0
+                            ? "\(shield.activeScheduleCount) automatic focus windows armed • \(shield.selectionSummary.totalCount) selected"
+                            : "Block doomscrolling before Fajr & during Salah (1 app Free)"))
+                        .font(.caption2)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(FajrTheme.textMuted)
+            }
+            .padding(14)
+            .fajrCard(
+                elevated: shield.isShieldEngaged,
+                accentBorder: shield.isShieldEngaged ? FajrTheme.horizonGold.opacity(0.6) : FajrTheme.emerald.opacity(0.28)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private func ramadanBanner(now: Date, ramadan: RamadanCountdownState) -> some View {
@@ -358,6 +411,10 @@ public struct TodayView: View {
         log.setCompleted(prayer, nextValue)
         try? modelContext.save()
 
+        if nextValue {
+            appState.focusShieldService.liftAfterPrayerCheckInIfAllowed()
+        }
+
         if prayer == .fajr && nextValue {
             HapticEngine.success()
             Task {
@@ -369,7 +426,10 @@ public struct TodayView: View {
 
         var map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
         map[todayISO] = log
-        let updatedStreak = StreakCalculator.currentFajrStreak(logsByISO: map)
+        let updatedStreak = StreakCalculator.currentFajrStreak(
+            logsByISO: map,
+            allowWeeklyFreeze: appState.streakFreezeActive
+        )
         appState.persistWidgetSnapshot(
             completedPrayersToday: log.completedPrayers,
             fajrStreak: updatedStreak
