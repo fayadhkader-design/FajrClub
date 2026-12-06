@@ -315,7 +315,13 @@ begin
 end;
 $$;
 
--- Explicit least-privilege execution grants
+-- Explicit least-privilege table & execution grants (required on hardened Postgres/Supabase)
+grant usage on schema public to anon, authenticated;
+
+revoke all on table public.clubs, public.club_members, public.fajr_checkins, public.affiliate_codes from anon, authenticated;
+grant select on table public.affiliate_codes to anon, authenticated;
+grant select on table public.clubs, public.club_members, public.fajr_checkins to authenticated;
+
 revoke all on function public.is_club_member(uuid) from public;
 grant execute on function public.is_club_member(uuid) to authenticated;
 
