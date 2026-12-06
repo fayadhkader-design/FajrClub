@@ -33,12 +33,12 @@ public struct BarcodeScannerView: View {
 
     public var body: some View {
         VStack(spacing: 14) {
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
                 Text(title)
-                    .font(.headline)
+                    .font(FajrType.editorialTitle)
                     .foregroundStyle(FajrTheme.textPrimary)
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
                     .multilineTextAlignment(.center)
             }
@@ -51,39 +51,34 @@ public struct BarcodeScannerView: View {
                         cameraPermissionDenied = true
                     }
                     .frame(height: 230)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                    // Reticle overlay
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(FajrTheme.horizonGold, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-                        .frame(width: 210, height: 110)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(FajrTheme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [8, 6]))
+                        .frame(width: 210, height: 108)
                 }
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(FajrTheme.borderStrong, lineWidth: 1)
-                )
             } else {
-                VStack(spacing: 10) {
-                    Image(systemName: cameraPermissionDenied ? "camera.fill.badge.ellipsis" : "barcode.viewfinder")
-                        .font(.system(size: 36))
-                        .foregroundStyle(FajrTheme.horizonGold)
+                VStack(spacing: 12) {
+                    Image(systemName: cameraPermissionDenied ? "camera" : "barcode.viewfinder")
+                        .font(.title)
+                        .foregroundStyle(FajrTheme.accent)
                     Text(cameraPermissionDenied
-                         ? "Camera access is off in iOS Settings. Enable Camera for FajrClub to scan barcodes."
-                         : "Live camera scanner is active on physical iPhone hardware.")
-                        .font(.caption)
+                         ? "Camera access is off in Settings. Enable Camera to scan barcodes."
+                         : "Camera scanning is available on an iPhone.")
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                         .multilineTextAlignment(.center)
 
                     if cameraPermissionDenied {
-                        Button("Open iOS Settings") {
+                        Button("Open Settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(url)
                             }
                         }
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FajrTheme.horizonGold)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.accent)
                     } else {
-                        Button("Simulate Scan (Simulator)") {
+                        Button("Simulate Scan") {
                             handleScanned(expectedCode ?? "037000123456")
                         }
                         .buttonStyle(FajrSecondaryButtonStyle())
@@ -91,18 +86,18 @@ public struct BarcodeScannerView: View {
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity)
-                .fajrCard()
+                .fajrGroup()
             }
 
             if let mismatchMessage {
                 Text(mismatchMessage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(FajrTheme.coralWarning)
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.destructive)
                     .multilineTextAlignment(.center)
             } else if let expectedCode, !expectedCode.isEmpty {
-                Text("Registered barcode ending in ••••\(expectedCode.suffix(4))")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(FajrTheme.emerald)
+                Text("Registered item ending in ••••\(expectedCode.suffix(4))")
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.sage)
             }
         }
     }
@@ -151,7 +146,7 @@ private final class BarcodeCameraViewController: UIViewController, AVCaptureMeta
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.035, green: 0.047, blue: 0.071, alpha: 1.0)
+        view.backgroundColor = .black
         requestAndStart()
     }
 

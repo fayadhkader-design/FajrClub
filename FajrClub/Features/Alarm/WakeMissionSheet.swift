@@ -12,7 +12,7 @@ public struct MathChallengeProblem: Hashable, Sendable {
     }
 
     public var prompt: String {
-        "\(lhs) + \(rhs) = ?"
+        "\(lhs) + \(rhs)"
     }
 
     public static func generateSet(count: Int = 3) -> [MathChallengeProblem] {
@@ -53,9 +53,8 @@ public struct DhikrStep: Identifiable, Sendable {
     ]
 }
 
-/// Interactive full-screen Wake Mission sheet triggered from AlarmKit's custom Lock Screen
-/// AppIntent or the 5-second test mode. Completing the mission cancels the 30s re-ring failsafe
-/// and logs today's Fajr check-in.
+/// Circadian OLED full-screen 4:30 AM Wake Mission. Pitch-black canvas with warm copper ink
+/// so pre-dawn wake-ups never blind dilated eyes.
 public struct WakeMissionSheet: View {
     public let mission: WakeMissionType
     public let registeredBarcode: String?
@@ -70,10 +69,10 @@ public struct WakeMissionSheet: View {
     @State private var mathError = false
 
     private let wuduSteps = [
-        "Feet on the floor — step away from bed",
-        "Turn on bedroom or hallway light",
-        "Wash hands, face & arms for Wudu",
-        "Ready to stand for Fajr Salah"
+        "Step out of bed",
+        "Turn on a light",
+        "Make wudu",
+        "Ready for Fajr"
     ]
 
     public init(
@@ -90,18 +89,22 @@ public struct WakeMissionSheet: View {
 
     public var body: some View {
         ZStack {
-            FajrDawnCanvas()
+            FajrTheme.bedsideCanvas.ignoresSafeArea()
 
-            VStack(spacing: 22) {
+            VStack(spacing: 24) {
                 HStack {
-                    FajrStatusPill("Fajr Wake Mission", systemImage: mission.sfSymbol, tint: FajrTheme.horizonGold)
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(FajrDateFormatting.timeString(context.date))
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .foregroundStyle(FajrTheme.bedsideSecondary)
+                    }
                     Spacer()
-                    Text("30s Failsafe Active")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FajrTheme.emerald)
+                    Text(mission.displayName)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.bedsideSecondary)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
 
                 switch mission {
                 case .tapAwake:
@@ -118,187 +121,211 @@ public struct WakeMissionSheet: View {
 
                 Spacer()
 
-                Button("Emergency Cancel (Disarm Failsafe)") {
+                Button("Dismiss Alarm") {
                     onEmergencyDismiss()
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(FajrTheme.textMuted)
+                .font(.footnote)
+                .foregroundStyle(FajrTheme.bedsideSecondary.opacity(0.8))
                 .padding(.bottom, 8)
             }
-            .padding(22)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
         }
+        .preferredColorScheme(.dark)
     }
 
+    // MARK: - Simple Check-In
+
     private var tapAwakeBody: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "sun.horizon.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(FajrTheme.goldGradient)
+        VStack(spacing: 24) {
+            TimelineView(.periodic(from: .now, by: 15)) { context in
+                Text(FajrDateFormatting.timeString(context.date))
+                    .font(.system(size: 56, weight: .light).monospacedDigit())
+                    .foregroundStyle(FajrTheme.bedsideCopper)
+            }
 
-            Text("Assalamu Alaikum — Time for Fajr")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .foregroundStyle(FajrTheme.textPrimary)
-                .multilineTextAlignment(.center)
+            VStack(spacing: 8) {
+                Text("Assalamu Alaikum")
+                    .font(FajrType.editorialLarge)
+                    .foregroundStyle(FajrTheme.bedsideText)
 
-            Text("Take one deep breath, sit up, and confirm you are awake to disarm the 30-second re-ring failsafe and log your Fajr streak.")
-                .font(.subheadline)
-                .foregroundStyle(FajrTheme.textSecondary)
-                .multilineTextAlignment(.center)
+                Text("Time for Fajr. Confirm you are up to disarm the re-ring timer and log today's prayer.")
+                    .font(.subheadline)
+                    .foregroundStyle(FajrTheme.bedsideSecondary)
+                    .multilineTextAlignment(.center)
+            }
 
             Button {
                 HapticEngine.success()
                 onCompleted()
             } label: {
-                Label("I'm Awake for Fajr", systemImage: "checkmark.seal.fill")
+                Text("I'm Awake")
             }
-            .buttonStyle(FajrPrimaryButtonStyle())
-            .padding(.top, 8)
+            .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.bedsideCopper, foreground: FajrTheme.bedsideCanvas))
+            .padding(.top, 12)
         }
-        .padding(22)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.4))
     }
+
+    // MARK: - Morning Dhikr
 
     private var morningDhikrBody: some View {
         let step = DhikrStep.morningSteps[dhikrStepIndex]
-        return VStack(spacing: 18) {
-            Text("Remembrance \(dhikrStepIndex + 1) of \(DhikrStep.morningSteps.count)")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.horizonGold)
+        return VStack(spacing: 22) {
+            Text("\(dhikrStepIndex + 1) of \(DhikrStep.morningSteps.count)")
+                .font(.footnote.weight(.medium).monospacedDigit())
+                .foregroundStyle(FajrTheme.bedsideCopper)
 
             Text(step.arabic)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(FajrTheme.textPrimary)
+                .font(.system(size: 27, weight: .medium))
+                .lineSpacing(10)
+                .foregroundStyle(FajrTheme.bedsideText)
                 .multilineTextAlignment(.center)
                 .padding(.vertical, 6)
 
             Text(step.transliteration)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(FajrTheme.horizonGoldSoft)
+                .font(.subheadline)
+                .foregroundStyle(FajrTheme.bedsideCopper.opacity(0.9))
                 .multilineTextAlignment(.center)
 
             Text(step.translation)
-                .font(.caption)
-                .foregroundStyle(FajrTheme.textSecondary)
+                .font(.footnote)
+                .foregroundStyle(FajrTheme.bedsideSecondary)
                 .multilineTextAlignment(.center)
+                .lineSpacing(3)
 
             Button {
                 HapticEngine.medium()
                 if dhikrStepIndex + 1 < DhikrStep.morningSteps.count {
-                    withAnimation { dhikrStepIndex += 1 }
+                    withAnimation(.easeOut(duration: 0.2)) { dhikrStepIndex += 1 }
                 } else {
                     onCompleted()
                 }
             } label: {
-                Text(dhikrStepIndex + 1 < DhikrStep.morningSteps.count ? "Recited — Next Dhikr" : "Complete Mission & Log Fajr")
+                Text(dhikrStepIndex + 1 < DhikrStep.morningSteps.count ? "Next" : "Complete & Log Fajr")
             }
-            .buttonStyle(FajrPrimaryButtonStyle())
-            .padding(.top, 6)
+            .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.bedsideCopper, foreground: FajrTheme.bedsideCanvas))
+            .padding(.top, 8)
         }
-        .padding(22)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.45))
     }
+
+    // MARK: - Wudu Checklist
 
     private var wuduCheckInBody: some View {
         let allChecked = wuduChecks.allSatisfy { $0 }
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("Out-of-Bed Wudu Check-In")
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundStyle(FajrTheme.textPrimary)
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Morning Check-In")
+                    .font(FajrType.editorialTitle)
+                    .foregroundStyle(FajrTheme.bedsideText)
 
-            Text("Tap each physical step as you complete it to cancel the 30-second re-ring failsafe.")
-                .font(.caption)
-                .foregroundStyle(FajrTheme.textSecondary)
-
-            ForEach(wuduSteps.indices, id: \.self) { index in
-                Button {
-                    HapticEngine.selection()
-                    wuduChecks[index].toggle()
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: wuduChecks[index] ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(wuduChecks[index] ? FajrTheme.emerald : FajrTheme.textMuted)
-                        Text(wuduSteps[index])
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Spacer()
-                    }
-                    .padding(13)
-                    .fajrCard(elevated: wuduChecks[index], accentBorder: wuduChecks[index] ? FajrTheme.emerald.opacity(0.55) : nil)
-                }
-                .buttonStyle(.plain)
+                Text("Check each step as you get ready for Fajr.")
+                    .font(.subheadline)
+                    .foregroundStyle(FajrTheme.bedsideSecondary)
             }
+
+            VStack(spacing: 0) {
+                ForEach(wuduSteps.indices, id: \.self) { index in
+                    Button {
+                        HapticEngine.selection()
+                        wuduChecks[index].toggle()
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: wuduChecks[index] ? "checkmark.circle.fill" : "circle")
+                                .font(.title3.weight(.light))
+                                .foregroundStyle(wuduChecks[index] ? FajrTheme.sage : FajrTheme.bedsideSecondary)
+                            Text(wuduSteps[index])
+                                .font(.body)
+                                .foregroundStyle(wuduChecks[index] ? FajrTheme.bedsideSecondary : FajrTheme.bedsideText)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 15)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if index < wuduSteps.count - 1 {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.09))
+                            .frame(height: 0.5)
+                            .padding(.leading, 50)
+                    }
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(FajrTheme.bedsideSurface)
+            )
 
             Button {
                 HapticEngine.success()
                 onCompleted()
             } label: {
-                Text("Confirm Wudu & Disarm Failsafe")
+                Text("Confirm & Log Fajr")
             }
-            .buttonStyle(FajrPrimaryButtonStyle(fill: FajrTheme.emeraldGradient, foreground: FajrTheme.obsidian))
+            .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.sage, foreground: FajrTheme.bedsideCanvas))
             .disabled(!allChecked)
-            .opacity(allChecked ? 1 : 0.45)
+            .opacity(allChecked ? 1 : 0.4)
             .padding(.top, 4)
         }
-        .padding(20)
-        .fajrCard(elevated: true)
     }
 
+    // MARK: - Barcode Scan
+
     private var barcodeScanBody: some View {
-        VStack(spacing: 14) {
-            BarcodeScannerView(
-                title: "Scan Your Bathroom Barcode",
-                subtitle: registeredBarcode != nil
-                    ? "Walk to the sink and scan your registered toothpaste or soap barcode to disarm the failsafe."
-                    : "Scan any bathroom toothpaste, soap, or bottle barcode to prove you are out of bed.",
-                expectedCode: registeredBarcode
-            ) { _ in
-                onCompleted()
-            }
+        BarcodeScannerView(
+            title: "Scan Bathroom Barcode",
+            subtitle: registeredBarcode != nil
+                ? "Walk to the sink and scan your registered item."
+                : "Scan any item by the sink to turn off the alarm.",
+            expectedCode: registeredBarcode
+        ) { _ in
+            onCompleted()
         }
-        .padding(18)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.45))
     }
+
+    // MARK: - Quick Math
 
     private var quickMathBody: some View {
         let problem = mathProblems[mathIndex]
-        return VStack(spacing: 18) {
-            Text("Quick Math \(mathIndex + 1) of \(mathProblems.count)")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.horizonGold)
+        return VStack(spacing: 22) {
+            Text("\(mathIndex + 1) of \(mathProblems.count)")
+                .font(.footnote.weight(.medium).monospacedDigit())
+                .foregroundStyle(FajrTheme.bedsideCopper)
 
             Text(problem.prompt)
-                .font(.system(size: 40, weight: .bold, design: .monospaced))
-                .foregroundStyle(FajrTheme.textPrimary)
+                .font(.system(size: 46, weight: .light).monospacedDigit())
+                .foregroundStyle(FajrTheme.bedsideText)
 
             TextField("Answer", text: $mathAnswerInput)
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.center)
-                .font(.system(size: 28, weight: .bold, design: .monospaced))
-                .padding(14)
-                .background(FajrTheme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .font(.title.weight(.medium).monospacedDigit())
+                .padding(.vertical, 14)
+                .padding(.horizontal, 20)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(FajrTheme.bedsideSurface)
+                )
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(mathError ? FajrTheme.coralWarning : FajrTheme.horizonGold.opacity(0.6), lineWidth: 1.5)
+                        .stroke(mathError ? FajrTheme.destructive : Color.white.opacity(0.14), lineWidth: 1)
                 )
-                .foregroundStyle(FajrTheme.textPrimary)
+                .foregroundStyle(FajrTheme.bedsideText)
 
             if mathError {
-                Text("Not quite — double check and try again.")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(FajrTheme.coralWarning)
+                Text("Try again.")
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.destructive)
             }
 
             Button {
                 verifyMathAnswer(expected: problem.answer)
             } label: {
-                Text(mathIndex + 1 < mathProblems.count ? "Verify Answer" : "Finish & Disarm Failsafe")
+                Text(mathIndex + 1 < mathProblems.count ? "Check" : "Complete")
             }
-            .buttonStyle(FajrPrimaryButtonStyle())
+            .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.bedsideCopper, foreground: FajrTheme.bedsideCanvas))
         }
-        .padding(22)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.45))
     }
 
     private func verifyMathAnswer(expected: Int) {
@@ -312,7 +339,7 @@ public struct WakeMissionSheet: View {
         mathAnswerInput = ""
         HapticEngine.medium()
         if mathIndex + 1 < mathProblems.count {
-            withAnimation { mathIndex += 1 }
+            withAnimation(.easeOut(duration: 0.2)) { mathIndex += 1 }
         } else {
             onCompleted()
         }

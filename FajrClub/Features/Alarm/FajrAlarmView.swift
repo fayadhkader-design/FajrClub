@@ -20,43 +20,35 @@ public struct FajrAlarmView: View {
     public var body: some View {
         @Bindable var bindableState = appState
 
-        ZStack {
-            FajrDawnCanvas()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    alarmStatusHero
-                    fajrScheduleCard(prefs: $bindableState.preferences)
-                    dailyPrayerSchedulesCard(prefs: $bindableState.preferences)
-                    alarmToneCard(prefs: $bindableState.preferences)
-                    wakeMissionPickerCard(prefs: $bindableState.preferences)
-                    failsafeCard(prefs: $bindableState.preferences)
-                    testAlarmCard
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
+        Form {
+            nextFajrSection
+            dawnScheduleSection(prefs: $bindableState.preferences)
+            dailyPrayersSection(prefs: $bindableState.preferences)
+            alarmSoundSection(prefs: $bindableState.preferences)
+            wakeMissionSection(prefs: $bindableState.preferences)
+            failsafeSection(prefs: $bindableState.preferences)
+            testAlarmSection
         }
-        .navigationTitle("Silent-Mode Alarm")
+        .scrollContentBackground(.hidden)
+        .background(FajrDawnCanvas())
+        .navigationTitle("Alarm")
         .navigationBarTitleDisplayMode(.large)
         .onDisappear {
             appState.alarmService.stopTonePreview()
         }
         .sheet(isPresented: $showBarcodeRegistrationSheet) {
             NavigationStack {
-                ZStack {
-                    FajrDawnCanvas()
-                    ScrollView {
-                        BarcodeScannerView(
-                            title: "Register Bathroom Item Barcode",
-                            subtitle: "Scan your toothpaste, hand soap, or bottle barcode once. At Fajr, you will walk to the sink and scan this item to disarm the alarm."
-                        ) { code in
-                            appState.preferences.registeredBarcodeValue = code
-                            showBarcodeRegistrationSheet = false
-                        }
-                        .padding(20)
+                ScrollView {
+                    BarcodeScannerView(
+                        title: "Register Bathroom Item",
+                        subtitle: "Scan a toothpaste, soap, or bottle barcode near your sink. At Fajr, scan it to turn off your alarm."
+                    ) { code in
+                        appState.preferences.registeredBarcodeValue = code
+                        showBarcodeRegistrationSheet = false
                     }
+                    .padding(20)
                 }
+                .background(FajrDawnCanvas())
                 .navigationTitle("Register Barcode")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -65,229 +57,206 @@ public struct FajrAlarmView: View {
                     }
                 }
             }
-            .preferredColorScheme(.dark)
         }
     }
 
-    private var alarmStatusHero: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                FajrStatusPill(
-                    appState.alarmService.isAuthorized ? "iOS 26 AlarmKit Armed" : "AlarmKit Permission Needed",
-                    systemImage: appState.alarmService.isAuthorized ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
-                    tint: appState.alarmService.isAuthorized ? FajrTheme.emerald : FajrTheme.horizonGold
-                )
-                Spacer()
-                Text("\(appState.alarmService.scheduledAlarms.count) active")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
+    // MARK: - Next Fajr Summary
 
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("NEXT FAJR WAKE-UP")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
-                    Text(FajrDateFormatting.timeString(appState.alarmService.nextArmedFajrTime ?? appState.tomorrowSchedule.fajr))
-                        .font(.system(size: 36, weight: .bold, design: .monospaced))
-                        .foregroundStyle(FajrTheme.horizonGold)
+    private var nextFajrSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Next Fajr")
+                            .font(.subheadline)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                        Text(FajrDateFormatting.timeString(appState.alarmService.nextArmedFajrTime ?? appState.tomorrowSchedule.fajr))
+                            .font(FajrType.heroTime)
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Sunrise")
+                            .font(.subheadline)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                        Text(FajrDateFormatting.timeString(appState.tomorrowSchedule.sunrise))
+                            .font(FajrType.metricValue)
+                            .foregroundStyle(FajrTheme.textPrimary)
+                    }
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text("SUNRISE CUTOFF")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
-                    Text(FajrDateFormatting.timeString(appState.tomorrowSchedule.sunrise))
-                        .font(.system(.title3, design: .monospaced, weight: .semibold))
-                        .foregroundStyle(FajrTheme.textPrimary)
+
+                HStack(spacing: 6) {
+                    Image(systemName: appState.alarmService.isAuthorized ? "checkmark.circle" : "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(appState.alarmService.isAuthorized ? FajrTheme.sage : FajrTheme.accent)
+                    Text(appState.alarmService.lastSyncDescription)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
-            }
 
-            Text(appState.alarmService.lastSyncDescription)
-                .font(.caption)
-                .foregroundStyle(FajrTheme.textSecondary)
+                if appState.alarmService.authorizationState == .denied {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Alarm access is turned off in Settings. Enable it so FajrClub can ring through Silent Mode.")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.destructive)
 
-            if appState.alarmService.authorizationState == .denied {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Alarm permission is turned off in iOS Settings. Enable Alarms for FajrClub to pierce Silent Mode.")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.coralWarning)
-
+                        Button("Open Settings") {
+                            if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                                openURL(settingsURL)
+                            }
+                        }
+                        .buttonStyle(FajrPrimaryButtonStyle())
+                    }
+                    .padding(.top, 2)
+                } else if !appState.alarmService.isAuthorized {
                     Button {
-                        if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
-                            openURL(settingsURL)
+                        Task {
+                            let ok = await appState.alarmService.requestAuthorization()
+                            if ok {
+                                await appState.syncAlarms()
+                            }
                         }
                     } label: {
-                        Label("Open iOS Settings", systemImage: "gearshape.fill")
+                        Text("Allow Silent-Mode Alarms")
                     }
                     .buttonStyle(FajrPrimaryButtonStyle())
+                    .padding(.top, 2)
                 }
-            } else if !appState.alarmService.isAuthorized {
-                Button {
-                    Task {
-                        let ok = await appState.alarmService.requestAuthorization()
-                        if ok {
-                            await appState.syncAlarms()
-                        }
-                    }
-                } label: {
-                    Label("Authorize AlarmKit Silent-Mode Wake", systemImage: "bell.and.waves.left.and.right.fill")
-                }
-                .buttonStyle(FajrPrimaryButtonStyle())
             }
+            .padding(.vertical, 6)
+            .listRowBackground(FajrTheme.surface)
         }
-        .padding(18)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.35))
     }
 
-    private func fajrScheduleCard(prefs: Binding<UserPreferences>) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+    // MARK: - Dawn Schedule
+
+    private func dawnScheduleSection(prefs: Binding<UserPreferences>) -> some View {
+        Section {
             Toggle(isOn: prefs.fajrAlarmEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("Silent-Mode Fajr Alarm")
-                            .font(.headline)
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        badgePill("FREE", tint: FajrTheme.emerald)
-                    }
-                    Text("Pierces Silent Mode & Sleep Focus via iOS 26 AlarmKit")
-                        .font(.caption)
+                    Text("Fajr Alarm")
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Text("Rings even in Silent Mode and Sleep Focus")
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
             }
-            .tint(FajrTheme.horizonGold)
+            .tint(FajrTheme.accent)
             .onChange(of: prefs.fajrAlarmEnabled.wrappedValue) { _, _ in
                 Task { await appState.syncAlarms() }
             }
+            .listRowBackground(FajrTheme.surface)
 
             if prefs.fajrAlarmEnabled.wrappedValue {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("OFFSET RELATIVE TO FAJR ADHAN")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(fajrOffsets, id: \.self) { offset in
-                                let selected = prefs.fajrAlarmOffsetMinutes.wrappedValue == offset
-                                Button {
-                                    HapticEngine.selection()
-                                    prefs.fajrAlarmOffsetMinutes.wrappedValue = offset
-                                    Task { await appState.syncAlarms() }
-                                } label: {
-                                    Text(offsetLabel(offset))
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(selected ? FajrTheme.obsidian : FajrTheme.textPrimary)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(selected ? FajrTheme.horizonGold : FajrTheme.surfaceElevated)
-                                        .clipShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                Picker("Alarm Offset", selection: prefs.fajrAlarmOffsetMinutes) {
+                    ForEach(fajrOffsets, id: \.self) { offset in
+                        Text(offsetLabel(offset)).tag(offset)
                     }
                 }
+                .onChange(of: prefs.fajrAlarmOffsetMinutes.wrappedValue) { _, _ in
+                    Task { await appState.syncAlarms() }
+                }
+                .listRowBackground(FajrTheme.surface)
             }
-
-            Divider().overlay(FajrTheme.border)
 
             Toggle(isOn: Binding(
                 get: { prefs.suhoorAlarmEnabled.wrappedValue && isPro },
                 set: { newValue in
                     if newValue && !isPro {
-                        appState.presentPaywall(headline: "Unlock Ramadan Suhoor & Tahajjud Alarms")
+                        appState.presentPaywall(headline: "Add Suhoor and Tahajjud alarms.")
                         return
                     }
                     prefs.suhoorAlarmEnabled.wrappedValue = newValue
                     Task { await appState.syncAlarms() }
                 }
             )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("Ramadan Suhoor Alarm")
-                            .font(.headline)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Suhoor Alarm")
                             .foregroundStyle(FajrTheme.textPrimary)
-                        if !isPro { badgePill("PRO", tint: FajrTheme.horizonGold) }
+                        Text("Pre-Fajr reminder before fasting begins")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
                     }
-                    Text("Pre-Fajr Silent-Mode reminder to eat Suhoor before fasting begins")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    if !isPro {
+                        Spacer()
+                        FajrQuietBadge("Pro")
+                    }
                 }
             }
-            .tint(FajrTheme.emerald)
+            .tint(FajrTheme.sage)
+            .listRowBackground(FajrTheme.surface)
 
             if prefs.suhoorAlarmEnabled.wrappedValue && isPro {
                 Picker("Suhoor Lead Time", selection: prefs.suhoorOffsetMinutesBeforeFajr) {
                     ForEach(suhoorOffsets, id: \.self) { mins in
-                        Text("\(mins)m before Fajr").tag(mins)
+                        Text("\(mins) min before Fajr").tag(mins)
                     }
                 }
-                .pickerStyle(.segmented)
                 .onChange(of: prefs.suhoorOffsetMinutesBeforeFajr.wrappedValue) { _, _ in
                     Task { await appState.syncAlarms() }
                 }
+                .listRowBackground(FajrTheme.surface)
             }
-
-            Divider().overlay(FajrTheme.border)
 
             Toggle(isOn: Binding(
                 get: { prefs.tahajjudAlarmEnabled.wrappedValue && isPro },
                 set: { newValue in
                     if newValue && !isPro {
-                        appState.presentPaywall(headline: "Unlock Tahajjud Last-Third Night Alarms")
+                        appState.presentPaywall(headline: "Add Suhoor and Tahajjud alarms.")
                         return
                     }
                     prefs.tahajjudAlarmEnabled.wrappedValue = newValue
                     Task { await appState.syncAlarms() }
                 }
             )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("Tahajjud Alarm")
-                            .font(.headline)
                             .foregroundStyle(FajrTheme.textPrimary)
-                        if !isPro { badgePill("PRO", tint: FajrTheme.horizonGold) }
+                        Text("Last third of the night (\(FajrDateFormatting.timeString(appState.todaySchedule.lastThirdOfNight)))")
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(FajrTheme.textSecondary)
                     }
-                    Text("Last third of the night (\(FajrDateFormatting.timeString(appState.todaySchedule.lastThirdOfNight)))")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    if !isPro {
+                        Spacer()
+                        FajrQuietBadge("Pro")
+                    }
                 }
             }
-            .tint(FajrTheme.horizonGold)
+            .tint(FajrTheme.accent)
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            Text("Dawn Schedule")
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private func dailyPrayerSchedulesCard(prefs: Binding<UserPreferences>) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("ALL 5 PRAYER REMINDERS & ALARMS")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-                Spacer()
-                if !appState.notificationService.isAuthorized {
-                    Button("Enable Alerts") {
-                        Task {
-                            let granted = await appState.notificationService.requestAuthorization()
-                            if granted {
-                                await appState.syncNotifications()
+    // MARK: - Daily Prayer Alerts & Alarms
+
+    private func dailyPrayersSection(prefs: Binding<UserPreferences>) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Prayer Notifications")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Spacer()
+                    if !appState.notificationService.isAuthorized {
+                        Button("Enable") {
+                            Task {
+                                let granted = await appState.notificationService.requestAuthorization()
+                                if granted {
+                                    await appState.syncNotifications()
+                                }
                             }
                         }
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.accent)
                     }
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(FajrTheme.emerald)
                 }
-            }
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text("Gentle Adhan Notifications")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    badgePill("FREE", tint: FajrTheme.emerald)
-                }
                 HStack(spacing: 6) {
                     ForEach(Prayer.allCases) { prayer in
                         let active = prefs.prayerReminderNotifications.wrappedValue.contains(prayer)
@@ -306,34 +275,40 @@ public struct FajrAlarmView: View {
                             }
                         } label: {
                             Text(prayer.displayName)
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(active ? FajrTheme.obsidian : FajrTheme.textSecondary)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(active ? Color.white : FajrTheme.textSecondary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
-                                .background(active ? FajrTheme.emerald : FajrTheme.surfaceElevated)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(active ? FajrTheme.sage : FajrTheme.surfaceElevated)
+                                )
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
+            .padding(.vertical, 4)
+            .listRowBackground(FajrTheme.surface)
 
-            Divider().overlay(FajrTheme.border)
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text("Silent-Mode AlarmKit (Dhuhr – Isha)")
-                        .font(.subheadline.weight(.bold))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Silent-Mode Alarms (Dhuhr–Isha)")
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(FajrTheme.textPrimary)
-                    if !isPro { badgePill("PRO", tint: FajrTheme.horizonGold) }
+                    Spacer()
+                    if !isPro {
+                        FajrQuietBadge("Pro")
+                    }
                 }
-                HStack(spacing: 8) {
+
+                HStack(spacing: 6) {
                     ForEach(nonFajrPrayers) { prayer in
                         let active = isPro && prefs.extraPrayerAlarms.wrappedValue.contains(prayer)
                         Button {
                             HapticEngine.selection()
                             if !isPro {
-                                appState.presentPaywall(headline: "Unlock Silent-Mode Alarms for All 5 Prayers")
+                                appState.presentPaywall(headline: "Ring through Silent Mode for all 5 prayers.")
                                 return
                             }
                             if active {
@@ -344,28 +319,30 @@ public struct FajrAlarmView: View {
                             Task { await appState.syncAlarms() }
                         } label: {
                             Text(prayer.displayName)
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(active ? FajrTheme.obsidian : FajrTheme.textSecondary)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(active ? FajrTheme.onAccent : FajrTheme.textSecondary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
-                                .background(active ? FajrTheme.horizonGold : FajrTheme.surfaceElevated)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .padding(.vertical, 8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(active ? FajrTheme.accent : FajrTheme.surfaceElevated)
+                                )
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
+            .padding(.vertical, 4)
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            Text("All 5 Prayers")
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private func alarmToneCard(prefs: Binding<UserPreferences>) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("CURATED DAWN ALARM TONE")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.textMuted)
+    // MARK: - Alarm Sound
 
+    private func alarmSoundSection(prefs: Binding<UserPreferences>) -> some View {
+        Section {
             ForEach(AlarmTone.allCases) { tone in
                 let selected = prefs.alarmTone.wrappedValue == tone
                 let playing = appState.alarmService.previewingTone == tone
@@ -375,19 +352,23 @@ public struct FajrAlarmView: View {
                         prefs.alarmTone.wrappedValue = tone
                         Task { await appState.syncAlarms() }
                     } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selected ? FajrTheme.horizonGold : FajrTheme.textMuted)
+                        HStack(spacing: 12) {
+                            Image(systemName: selected ? "checkmark" : "")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(FajrTheme.accent)
+                                .frame(width: 18)
+
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(tone.displayName)
-                                    .font(.subheadline.weight(.bold))
+                                    .font(.body)
                                     .foregroundStyle(FajrTheme.textPrimary)
                                 Text(tone.subtitle)
-                                    .font(.caption2)
+                                    .font(.footnote)
                                     .foregroundStyle(FajrTheme.textSecondary)
                             }
                             Spacer()
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
 
@@ -395,42 +376,30 @@ public struct FajrAlarmView: View {
                         HapticEngine.light()
                         appState.alarmService.toggleTonePreview(tone)
                     } label: {
-                        Image(systemName: playing ? "stop.circle.fill" : "play.circle.fill")
+                        Image(systemName: playing ? "stop.circle.fill" : "play.circle")
                             .font(.title3)
-                            .foregroundStyle(playing ? FajrTheme.emerald : FajrTheme.horizonGold)
+                            .foregroundStyle(playing ? FajrTheme.sage : FajrTheme.accent)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(playing ? "Stop preview" : "Preview \(tone.displayName)")
                 }
-                .padding(12)
-                .fajrCard(elevated: selected, accentBorder: selected ? FajrTheme.horizonGold.opacity(0.55) : nil)
+                .listRowBackground(FajrTheme.surface)
             }
+        } header: {
+            Text("Sound")
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private func wakeMissionPickerCard(prefs: Binding<UserPreferences>) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("WAKE MISSION")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-                Spacer()
-                Button("Preview Mission") {
-                    HapticEngine.light()
-                    let mission = (prefs.wakeMission.wrappedValue.isPro && !isPro) ? .tapAwake : prefs.wakeMission.wrappedValue
-                    appState.openWakeMission(mission: mission)
-                }
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.horizonGold)
-            }
+    // MARK: - Wake Mission
 
+    private func wakeMissionSection(prefs: Binding<UserPreferences>) -> some View {
+        Section {
             ForEach(WakeMissionType.allCases) { mission in
-                let effectiveSelected = (prefs.wakeMission.wrappedValue == mission) && (!mission.isPro || isPro)
+                let selected = (prefs.wakeMission.wrappedValue == mission) && (!mission.isPro || isPro)
                 Button {
                     HapticEngine.selection()
                     if mission.isPro && !isPro {
-                        appState.presentPaywall(headline: "Unlock \(mission.displayName) Wake Mission")
+                        appState.presentPaywall(headline: "Unlock \(mission.displayName) wake missions.")
                         return
                     }
                     prefs.wakeMission.wrappedValue = mission
@@ -438,118 +407,117 @@ public struct FajrAlarmView: View {
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: mission.sfSymbol)
-                            .font(.title3)
-                            .foregroundStyle(effectiveSelected ? FajrTheme.horizonGold : FajrTheme.textSecondary)
-                            .frame(width: 28)
+                            .font(.body)
+                            .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textSecondary)
+                            .frame(width: 24)
 
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(mission.displayName)
-                                    .font(.subheadline.weight(.bold))
+                                    .font(.body)
                                     .foregroundStyle(FajrTheme.textPrimary)
-                                if mission.isPro {
-                                    badgePill("PRO", tint: FajrTheme.horizonGoldSoft)
-                                } else {
-                                    badgePill("FREE", tint: FajrTheme.emerald)
+                                if mission.isPro && !isPro {
+                                    FajrQuietBadge("Pro")
                                 }
                             }
                             Text(mission.subtitle)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(FajrTheme.textSecondary)
                         }
 
                         Spacer()
-                        Image(systemName: effectiveSelected ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(effectiveSelected ? FajrTheme.horizonGold : FajrTheme.textMuted)
+
+                        if selected {
+                            Image(systemName: "checkmark")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(FajrTheme.accent)
+                        }
                     }
-                    .padding(12)
-                    .fajrCard(elevated: effectiveSelected, accentBorder: effectiveSelected ? FajrTheme.horizonGold.opacity(0.6) : nil)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .listRowBackground(FajrTheme.surface)
             }
 
             if prefs.wakeMission.wrappedValue == .barcodeScan && isPro {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(prefs.registeredBarcodeValue.wrappedValue == nil ? "No Bathroom Barcode Registered" : "Barcode Registered (••••\(prefs.registeredBarcodeValue.wrappedValue!.suffix(4)))")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(prefs.registeredBarcodeValue.wrappedValue == nil ? FajrTheme.horizonGoldSoft : FajrTheme.emerald)
-                        Text("Optional: bind a specific toothpaste or soap barcode.")
-                            .font(.caption2)
-                            .foregroundStyle(FajrTheme.textSecondary)
+                        Text(prefs.registeredBarcodeValue.wrappedValue == nil ? "No Barcode Registered" : "Registered Barcode")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text(
+                            prefs.registeredBarcodeValue.wrappedValue.map { "Ending in ••••\($0.suffix(4))" }
+                                ?? "Bind a specific item by your sink."
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
                     }
                     Spacer()
                     Button(prefs.registeredBarcodeValue.wrappedValue == nil ? "Register" : "Change") {
                         showBarcodeRegistrationSheet = true
                     }
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.obsidian)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(FajrTheme.horizonGold)
-                    .clipShape(Capsule())
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(FajrTheme.accent)
                 }
-                .padding(12)
-                .fajrCard()
+                .listRowBackground(FajrTheme.surface)
             }
+
+            Button {
+                HapticEngine.light()
+                let mission = (prefs.wakeMission.wrappedValue.isPro && !isPro) ? .tapAwake : prefs.wakeMission.wrappedValue
+                appState.openWakeMission(mission: mission)
+            } label: {
+                Label("Preview Wake Mission", systemImage: "eye")
+                    .foregroundStyle(FajrTheme.accent)
+            }
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            Text("Wake Mission")
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private func failsafeCard(prefs: Binding<UserPreferences>) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    // MARK: - Anti-Snooze Failsafe
+
+    private func failsafeSection(prefs: Binding<UserPreferences>) -> some View {
+        Section {
             Toggle(isOn: Binding(
                 get: { prefs.failsafeReRingEnabled.wrappedValue && isPro },
                 set: { newValue in
                     if newValue && !isPro {
-                        appState.presentPaywall(headline: "Unlock 30-Second Anti-Snooze Failsafe")
+                        appState.presentPaywall(headline: "Prevent accidental snoozing with 30-second re-ring.")
                         return
                     }
                     prefs.failsafeReRingEnabled.wrappedValue = newValue
                     Task { await appState.syncAlarms() }
                 }
             )) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Label("30-Second Re-Ring Failsafe", systemImage: "arrow.triangle.2.circlepath.circle.fill")
-                            .font(.headline)
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        if !isPro { badgePill("PRO", tint: FajrTheme.horizonGold) }
+                HStack(spacing: 8) {
+                    Text("30-Second Re-Ring Failsafe")
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    if !isPro {
+                        Spacer()
+                        FajrQuietBadge("Pro")
                     }
-                    Text("Because iOS Lock Screen always includes a Stop button, tapping Stop without finishing your Wake Mission triggers an automatic 30s re-ring (up to 3x).")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
                 }
             }
-            .tint(FajrTheme.horizonGold)
+            .tint(FajrTheme.accent)
+            .listRowBackground(FajrTheme.surface)
 
             if SharedAlarmStateStore.activeFailsafeAlarmID != nil {
-                Button("Disarm Active Failsafe") {
+                Button("Disarm Active Failsafe", role: .destructive) {
                     appState.alarmService.emergencyDisarmFailsafe()
                 }
-                .font(.caption.weight(.bold))
-                .foregroundStyle(FajrTheme.coralWarning)
+                .listRowBackground(FajrTheme.surface)
             }
+        } footer: {
+            Text("If you stop the alarm from the Lock Screen without finishing your mission, it rings again after 30 seconds (up to 3 times).")
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private var testAlarmCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "waveform.path.ecg")
-                    .foregroundStyle(FajrTheme.emerald)
-                Text("Instant 5-Second Alarm Test")
-                    .font(.headline)
-                    .foregroundStyle(FajrTheme.textPrimary)
-            }
+    // MARK: - 5-Second Test
 
-            Text("Test your Silent-Mode AlarmKit alert, selected dawn tone, and Wake Mission end-to-end right now without waiting until Fajr.")
-                .font(.caption)
-                .foregroundStyle(FajrTheme.textSecondary)
-
+    private var testAlarmSection: some View {
+        Section {
             Button {
                 HapticEngine.medium()
                 if appState.alarmService.testAlarmCountdownRemaining != nil {
@@ -569,37 +537,33 @@ public struct FajrAlarmView: View {
                     }
                 }
             } label: {
-                if let remaining = appState.alarmService.testAlarmCountdownRemaining {
-                    Label("Firing in \(remaining)s — Tap to Cancel", systemImage: "xmark.circle.fill")
-                } else {
-                    Label("Test Alarm in 5 Seconds", systemImage: "play.circle.fill")
+                HStack {
+                    if let remaining = appState.alarmService.testAlarmCountdownRemaining {
+                        Label("Ringing in \(remaining)s · Tap to Cancel", systemImage: "xmark.circle")
+                            .foregroundStyle(FajrTheme.destructive)
+                    } else {
+                        Label("Test Alarm in 5 Seconds", systemImage: "bell")
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                    Spacer()
                 }
             }
-            .buttonStyle(FajrPrimaryButtonStyle(fill: FajrTheme.emeraldGradient, foreground: FajrTheme.obsidian))
+            .listRowBackground(FajrTheme.surface)
 
             if let note = appState.alarmService.lastErrorMessage {
                 Text(note)
-                    .font(.caption2)
-                    .foregroundStyle(FajrTheme.horizonGoldSoft)
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textSecondary)
+                    .listRowBackground(FajrTheme.surface)
             }
+        } footer: {
+            Text("Tests your sound, Silent-Mode alert, and wake mission without waiting for Fajr.")
         }
-        .padding(16)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.emerald.opacity(0.35))
-    }
-
-    private func badgePill(_ text: String, tint: Color) -> some View {
-        Text(text)
-            .font(.system(size: 9, weight: .heavy))
-            .foregroundStyle(FajrTheme.obsidian)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(tint)
-            .clipShape(Capsule())
     }
 
     private func offsetLabel(_ offset: Int) -> String {
-        if offset == 0 { return "At Adhan" }
-        if offset < 0 { return "\(abs(offset))m before" }
-        return "+\(offset)m after"
+        if offset == 0 { return "At Fajr" }
+        if offset < 0 { return "\(abs(offset)) min before" }
+        return "\(offset) min after"
     }
 }
