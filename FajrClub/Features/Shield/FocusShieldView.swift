@@ -2,8 +2,7 @@ import FamilyControls
 import SwiftUI
 import UIKit
 
-/// Full Salah & Pre-Fajr Focus Shield control center powered by Apple's
-/// FamilyControls, ManagedSettings, and DeviceActivity frameworks.
+/// Native grouped Salah & Pre-Fajr Focus Shield control center.
 public struct FocusShieldView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.openURL) private var openURL
@@ -40,26 +39,18 @@ public struct FocusShieldView: View {
     }
 
     public var body: some View {
-        ZStack {
-            FajrDawnCanvas()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    statusHeroCard
-                    if !appState.notificationService.isAuthorized {
-                        notificationGuardrailCard
-                    }
-                    appSelectionCard
-                    bedtimeShieldCard
-                    salahWindowsCard
-                    accountabilityPartnerCard
-                    privacyFooter
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+        Form {
+            statusSection
+            if !appState.notificationService.isAuthorized {
+                notificationHelperSection
             }
+            selectionSection
+            schedulesSection
+            partnerLockSection
         }
-        .navigationTitle("Salah Focus Shield")
+        .scrollContentBackground(.hidden)
+        .background(FajrDawnCanvas())
+        .navigationTitle("Focus Shield")
         .navigationBarTitleDisplayMode(.large)
         .onAppear {
             shield.refreshState()
@@ -68,8 +59,8 @@ public struct FocusShieldView: View {
         }
         .familyActivityPicker(
             headerText: appState.subscriptionService.isPro
-                ? "Choose any distracting apps or categories to shield before Fajr and during Salah."
-                : "Free Forever shields 1 app. Upgrade to Pro for unlimited apps & categories.",
+                ? "Choose apps or categories to pause before Fajr and during Salah."
+                : "Free includes 1 app. Upgrade to Pro for unlimited apps and categories.",
             isPresented: $showActivityPicker,
             selection: $draftSelection
         )
@@ -83,240 +74,228 @@ public struct FocusShieldView: View {
                     syncShieldSchedules()
                 } else {
                     draftSelection = shield.selection
-                    appState.presentPaywall(headline: "Shield unlimited distracting apps & categories")
+                    appState.presentPaywall(headline: "Pause unlimited distracting apps and categories.")
                 }
             }
         }
-        .alert("Use Daily Emergency Override?", isPresented: $showEmergencyConfirm) {
-            Button("Lift Shield Now", role: .destructive) {
+        .alert("Use Daily Override?", isPresented: $showEmergencyConfirm) {
+            Button("Lift Shield", role: .destructive) {
                 _ = shield.liftShield(useEmergencyOverride: true)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You get 1 emergency override per day in strict partner mode so you are never locked out.")
+            Text("You have one override per day in Partner Lock mode so you are never locked out.")
         }
     }
 
-    // MARK: - Hero Status & Live Unlock
+    // MARK: - Status & Primary Action
 
-    private var statusHeroCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                FajrStatusPill(
-                    shield.isShieldEngaged
-                        ? (shield.activeReason?.shieldTitle ?? "Shield Engaged")
-                        : (shield.isAuthorized ? "Screen Time Ready" : "Permission Needed"),
-                    systemImage: shield.isShieldEngaged
-                        ? "lock.shield.fill"
-                        : (shield.isAuthorized ? "checkmark.shield.fill" : "exclamationmark.shield.fill"),
-                    tint: shield.isShieldEngaged
-                        ? FajrTheme.horizonGold
-                        : (shield.isAuthorized ? FajrTheme.emerald : FajrTheme.horizonGoldSoft)
-                )
-                Spacer()
-                Text("\(shield.activeScheduleCount) armed")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
+    private var statusSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: shield.isShieldEngaged ? "shield.fill" : "shield")
+                        .font(.title3)
+                        .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.shieldSlate)
 
-            if !shield.isAuthorized {
-                Text("Authorize Apple Screen Time (.individual) to shield late-night doomscrolling before Fajr and stay distraction-free during Salah windows.")
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.textSecondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(
+                            shield.isShieldEngaged
+                                ? (shield.activeReason?.shieldTitle ?? "Focus Shield Active")
+                                : (shield.isAuthorized ? "Ready" : "Screen Time Needed")
+                        )
+                        .font(.headline)
+                        .foregroundStyle(FajrTheme.textPrimary)
 
-                Button {
-                    Task {
-                        let ok = await shield.requestAuthorization()
-                        if ok {
-                            syncShieldSchedules()
+                        Text(
+                            shield.activeScheduleCount > 0
+                                ? "\(shield.activeScheduleCount) automatic \(shield.activeScheduleCount == 1 ? "window" : "windows") scheduled"
+                                : "Quiet apps before Fajr and during prayer"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    Spacer()
+                }
+
+                if !shield.isAuthorized {
+                    Text("Allow Screen Time access so FajrClub can pause selected apps at bedtime and during prayer times.")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+
+                    Button("Allow Screen Time") {
+                        Task {
+                            let ok = await shield.requestAuthorization()
+                            if ok {
+                                syncShieldSchedules()
+                            }
                         }
                     }
-                } label: {
-                    Label("Authorize Screen Time Shield", systemImage: "shield.lefthalf.filled")
-                }
-                .buttonStyle(FajrPrimaryButtonStyle())
-            } else if shield.isShieldEngaged {
-                Text("Your chosen apps are currently shielded. Complete your prayer check-in or lift the shield below when ready.")
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.textSecondary)
+                    .buttonStyle(FajrPrimaryButtonStyle())
+                } else if shield.isShieldEngaged {
+                    Text("Selected apps are paused right now. Lift the shield below whenever you are finished praying.")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
 
-                if shield.config.strictPartnerUnlockEnabled {
-                    strictUnlockControls
-                } else {
-                    Button {
-                        _ = shield.liftShield()
-                    } label: {
-                        Label("I'm Ready to Pray — Lift Shield", systemImage: "lock.open.fill")
+                    if shield.config.strictPartnerUnlockEnabled {
+                        strictUnlockControls
+                    } else {
+                        Button("Lift Shield") {
+                            _ = shield.liftShield()
+                        }
+                        .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.sage, foreground: .white))
                     }
-                    .buttonStyle(FajrPrimaryButtonStyle(fill: FajrTheme.emeraldGradient, foreground: FajrTheme.obsidian))
+                } else {
+                    Button("Start Focus Now") {
+                        shield.engageManualShield(isPro: appState.subscriptionService.isPro)
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+                    .disabled(shield.selectionSummary.isEmpty)
+                    .opacity(shield.selectionSummary.isEmpty ? 0.45 : 1)
                 }
-            } else {
-                Text("Pick apps below and toggle automatic Pre-Fajr Bedtime or Salah Focus Windows — or test shielding right now.")
-                    .font(.caption)
-                    .foregroundStyle(FajrTheme.textSecondary)
 
-                Button {
-                    shield.engageManualShield(isPro: appState.subscriptionService.isPro)
-                } label: {
-                    Label("Engage Focus Shield Now", systemImage: "lock.shield.fill")
+                if let msg = shield.statusMessage {
+                    Text(msg)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
-                .buttonStyle(FajrPrimaryButtonStyle())
-                .disabled(shield.selectionSummary.isEmpty)
-                .opacity(shield.selectionSummary.isEmpty ? 0.5 : 1)
             }
-
-            if let msg = shield.statusMessage {
-                Text(msg)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(FajrTheme.horizonGoldSoft)
-            }
+            .padding(.vertical, 6)
+            .listRowBackground(FajrTheme.surface)
         }
-        .padding(18)
-        .fajrCard(elevated: true, accentBorder: FajrTheme.horizonGold.opacity(0.35))
     }
 
     private var strictUnlockControls: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("ACCOUNTABILITY PARTNER UNLOCK CODE")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(FajrTheme.horizonGold)
-
             HStack(spacing: 10) {
                 TextField("4-digit partner code", text: $partnerUnlockInput)
                     .keyboardType(.numberPad)
-                    .font(.system(.headline, design: .monospaced, weight: .bold))
-                    .padding(12)
-                    .background(FajrTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .foregroundStyle(FajrTheme.textPrimary)
+                    .font(FajrType.code)
+                    .padding(11)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(FajrTheme.surfaceElevated)
+                    )
 
                 Button("Unlock") {
                     if shield.liftShield(partnerCodeInput: partnerUnlockInput) {
                         partnerUnlockInput = ""
                     }
                 }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(FajrTheme.obsidian)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(FajrTheme.emerald)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(FajrTheme.sage)
+                )
             }
 
             if shield.config.canUseEmergencyOverride() {
-                Button("Use 1x Daily Emergency Override") {
+                Button("Use Daily Override", role: .destructive) {
                     showEmergencyConfirm = true
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(FajrTheme.coralWarning)
+                .font(.footnote)
             } else {
-                Text("Today's emergency override has been used.")
-                    .font(.caption2)
-                    .foregroundStyle(FajrTheme.textMuted)
+                Text("Today's override has already been used.")
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textTertiary)
             }
         }
     }
 
-    // MARK: - Notification Guardrail for 2-Tap Shield Unlock
+    // MARK: - Notification Helper
 
-    private var notificationGuardrailCard: some View {
+    private var notificationHelperSection: some View {
         let isDenied = appState.notificationService.authorizationStatus == .denied
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "bell.badge.fill")
-                    .foregroundStyle(FajrTheme.horizonGold)
-                Text("Enable Notifications for 2-Tap Unlock")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(FajrTheme.textPrimary)
-            }
+        return Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Allow notifications to return straight to FajrClub from a paused app.")
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textSecondary)
 
-            Text("Apple blocks Screen Time shields from opening apps directly. Allowing notifications lets tapping \"I'm Ready to Pray\" drop an instant banner that jumps right back into FajrClub.")
-                .font(.caption)
-                .foregroundStyle(FajrTheme.textSecondary)
-
-            Button {
-                if isDenied {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                } else {
-                    Task {
-                        let granted = await appState.notificationService.requestAuthorization()
-                        if granted {
-                            await appState.syncNotifications()
+                Button(isDenied ? "Open Settings" : "Allow Notifications") {
+                    if isDenied {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    } else {
+                        Task {
+                            let granted = await appState.notificationService.requestAuthorization()
+                            if granted {
+                                await appState.syncNotifications()
+                            }
                         }
                     }
                 }
-            } label: {
-                Label(
-                    isDenied ? "Open iOS Settings" : "Enable Unlock Notifications",
-                    systemImage: isDenied ? "gearshape.fill" : "bell.fill"
-                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(FajrTheme.accent)
             }
-            .buttonStyle(FajrSecondaryButtonStyle())
+            .padding(.vertical, 4)
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            Text("Quick Return")
         }
-        .padding(16)
-        .fajrCard(accentBorder: FajrTheme.horizonGold.opacity(0.4))
     }
 
-    // MARK: - App & Category Selection
+    // MARK: - App Selection
 
-    private var appSelectionCard: some View {
+    private var selectionSection: some View {
         let summary = shield.selectionSummary
-        return VStack(alignment: .leading, spacing: 12) {
+        return Section {
             HStack {
-                Text("SHIELDED APPS & CATEGORIES")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
+                Text("Apps")
                 Spacer()
-                Text(appState.subscriptionService.isPro ? "Pro: Unlimited" : "Free: 1 App")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(appState.subscriptionService.isPro ? FajrTheme.emerald : FajrTheme.horizonGold)
+                Text("\(summary.applicationCount)")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(FajrTheme.textSecondary)
             }
+            .listRowBackground(FajrTheme.surface)
 
-            HStack(spacing: 10) {
-                countPill(value: summary.applicationCount, label: "Apps", icon: "app.badge.fill")
-                countPill(value: summary.categoryCount, label: "Categories", icon: "square.grid.2x2.fill")
-                countPill(value: summary.webDomainCount, label: "Sites", icon: "globe")
+            HStack {
+                Text("Categories")
+                Spacer()
+                Text("\(summary.categoryCount)")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(FajrTheme.textSecondary)
             }
+            .listRowBackground(FajrTheme.surface)
+
+            HStack {
+                Text("Websites")
+                Spacer()
+                Text("\(summary.webDomainCount)")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(FajrTheme.textSecondary)
+            }
+            .listRowBackground(FajrTheme.surface)
 
             Button {
                 HapticEngine.light()
                 draftSelection = shield.selection
                 showActivityPicker = true
             } label: {
-                Label(
-                    summary.isEmpty ? "Choose Apps to Shield" : "Edit Shielded Apps",
-                    systemImage: "hand.raised.app.fill"
-                )
+                Text(summary.isEmpty ? "Choose Apps to Pause" : "Edit Selection")
+                    .foregroundStyle(FajrTheme.accent)
             }
-            .buttonStyle(FajrSecondaryButtonStyle())
             .disabled(!shield.isAuthorized)
-            .opacity(shield.isAuthorized ? 1 : 0.5)
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            HStack {
+                Text("Paused Apps")
+                Spacer()
+                Text(appState.subscriptionService.isPro ? "Unlimited" : "1 App Free")
+                    .font(.caption)
+                    .foregroundStyle(FajrTheme.textTertiary)
+            }
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    private func countPill(value: Int, label: String, icon: String) -> some View {
-        VStack(spacing: 4) {
-            Label("\(value)", systemImage: icon)
-                .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                .foregroundStyle(value > 0 ? FajrTheme.horizonGold : FajrTheme.textSecondary)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(FajrTheme.textMuted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(FajrTheme.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
+    // MARK: - Schedules
 
-    // MARK: - Pre-Fajr Bedtime Shield
-
-    private var bedtimeShieldCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var schedulesSection: some View {
+        Section {
             Toggle(isOn: Binding(
                 get: { shield.config.bedtimeShieldEnabled },
                 set: { newValue in
@@ -325,34 +304,24 @@ public struct FocusShieldView: View {
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pre-Fajr Bedtime Shield")
-                        .font(.headline)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Text("Shields doomscroll apps from bedtime until Fajr (\(FajrDateFormatting.timeString(appState.tomorrowSchedule.fajr)))")
-                        .font(.caption)
+                    Text("Pre-Fajr Bedtime")
+                    Text("Until Fajr (\(FajrDateFormatting.timeString(appState.tomorrowSchedule.fajr)))")
+                        .font(.footnote.monospacedDigit())
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
             }
-            .tint(FajrTheme.horizonGold)
+            .tint(FajrTheme.accent)
+            .listRowBackground(FajrTheme.surface)
 
             if shield.config.bedtimeShieldEnabled {
                 DatePicker(
-                    "Bedtime Lock Starts",
+                    "Starts At",
                     selection: bedtimeDateBinding,
                     displayedComponents: .hourAndMinute
                 )
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(FajrTheme.textPrimary)
+                .listRowBackground(FajrTheme.surface)
             }
-        }
-        .padding(16)
-        .fajrCard()
-    }
 
-    // MARK: - Daily Salah Focus Windows
-
-    private var salahWindowsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
             Toggle(isOn: Binding(
                 get: { shield.config.salahWindowEnabled },
                 set: { newValue in
@@ -362,46 +331,32 @@ public struct FocusShieldView: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Salah Focus Windows")
-                        .font(.headline)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Text("Auto-shields chosen apps at Adhan until you check off your prayer")
-                        .font(.caption)
+                    Text("Pauses selected apps at each chosen prayer time")
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                 }
             }
-            .tint(FajrTheme.emerald)
+            .tint(FajrTheme.sage)
+            .listRowBackground(FajrTheme.surface)
 
             if shield.config.salahWindowEnabled {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("WINDOW DURATION")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
-
-                    HStack(spacing: 8) {
-                        ForEach(windowDurations, id: \.self) { mins in
-                            let selected = shield.config.salahWindowMinutes == mins
-                            Button {
-                                HapticEngine.selection()
-                                shield.config.salahWindowMinutes = mins
-                                syncShieldSchedules()
-                            } label: {
-                                Text("\(mins) min")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(selected ? FajrTheme.obsidian : FajrTheme.textPrimary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(selected ? FajrTheme.emerald : FajrTheme.surfaceElevated)
-                                    .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
+                Picker("Duration", selection: Binding(
+                    get: { shield.config.salahWindowMinutes },
+                    set: { newValue in
+                        shield.config.salahWindowMinutes = newValue
+                        syncShieldSchedules()
+                    }
+                )) {
+                    ForEach(windowDurations, id: \.self) { mins in
+                        Text("\(mins) minutes").tag(mins)
                     }
                 }
+                .listRowBackground(FajrTheme.surface)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("ACTIVE PRAYERS")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(FajrTheme.textMuted)
+                    Text("Prayers")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
 
                     HStack(spacing: 6) {
                         ForEach(Prayer.allCases) { prayer in
@@ -416,139 +371,109 @@ public struct FocusShieldView: View {
                                 syncShieldSchedules()
                             } label: {
                                 Text(prayer.displayName)
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(active ? FajrTheme.obsidian : FajrTheme.textSecondary)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(active ? FajrTheme.onAccent : FajrTheme.textSecondary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
-                                    .background(active ? FajrTheme.horizonGold : FajrTheme.surfaceElevated)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(active ? FajrTheme.accent : FajrTheme.surfaceElevated)
+                                    )
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
+                .padding(.vertical, 4)
+                .listRowBackground(FajrTheme.surface)
             }
+        } header: {
+            Text("Automatic Schedules")
         }
-        .padding(16)
-        .fajrCard()
     }
 
-    // MARK: - Accountability Partner Strict Unlock (Pro)
+    // MARK: - Partner Lock
 
-    private var accountabilityPartnerCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var partnerLockSection: some View {
+        Section {
             Toggle(isOn: Binding(
                 get: { shield.config.strictPartnerUnlockEnabled },
                 set: { newValue in
                     if newValue && !appState.subscriptionService.isPro {
-                        appState.presentPaywall(headline: "Unlock Accountability Partner Strict Shield")
+                        appState.presentPaywall(headline: "Add an accountability partner lock to Focus Shield.")
                         return
                     }
                     shield.config.strictPartnerUnlockEnabled = newValue
                 }
             )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("Accountability Partner Lock")
-                            .font(.headline)
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        if !appState.subscriptionService.isPro {
-                            Text("PRO")
-                                .font(.system(size: 9, weight: .heavy))
-                                .foregroundStyle(FajrTheme.obsidian)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(FajrTheme.horizonGold)
-                                .clipShape(Capsule())
-                        }
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Partner Lock")
+                        Text("Require a rotating 4-digit friend code to unlock early")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
                     }
-                    Text("Require a rotating 4-digit code from your friend or MSA partner to unlock early (+ 1 daily emergency override).")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    if !appState.subscriptionService.isPro {
+                        Spacer()
+                        FajrQuietBadge("Pro")
+                    }
                 }
             }
-            .tint(FajrTheme.horizonGold)
+            .tint(FajrTheme.accent)
+            .listRowBackground(FajrTheme.surface)
 
             if shield.config.strictPartnerUnlockEnabled {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("YOUR PARTNER PAIRING SEED")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(FajrTheme.textMuted)
+                        Text("Your Pairing Code")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
                         Text(shield.config.partnerPairingSeed)
-                            .font(.system(.title3, design: .monospaced, weight: .heavy))
-                            .foregroundStyle(FajrTheme.horizonGold)
+                            .font(FajrType.code)
+                            .foregroundStyle(FajrTheme.accent)
                     }
                     Spacer()
                     ShareLink(
-                        item: "Be my FajrClub Accountability Partner! Enter seed \(shield.config.partnerPairingSeed) in FajrClub → Focus Shield → Partner Code Helper whenever I ask for an unlock code."
+                        item: "Be my FajrClub accountability partner. Enter code \(shield.config.partnerPairingSeed) in FajrClub Focus Shield whenever I need an unlock code."
                     ) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(FajrTheme.obsidian)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(FajrTheme.horizonGold)
-                            .clipShape(Capsule())
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(FajrTheme.accent)
                     }
+                    .padding(.trailing, 8)
+
                     Button {
                         shield.regeneratePartnerSeed()
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.caption.weight(.bold))
                             .foregroundStyle(FajrTheme.textSecondary)
-                            .padding(8)
-                            .background(FajrTheme.surfaceElevated)
-                            .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Regenerate pairing code")
                 }
+                .listRowBackground(FajrTheme.surface)
             }
 
-            Divider().overlay(FajrTheme.border)
+            HStack(spacing: 12) {
+                TextField("Friend's 6-character code", text: $friendSeedInput)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(FajrType.code)
 
-            // Partner Helper (generate a rotating 4-digit unlock code for a friend's seed, 100% offline)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("PARTNER CODE HELPER (FOR A FRIEND)")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(FajrTheme.textMuted)
-
-                HStack(spacing: 10) {
-                    TextField("Enter friend's 6-char seed", text: $friendSeedInput)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                        .padding(11)
-                        .background(FajrTheme.surfaceElevated)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .foregroundStyle(FajrTheme.textPrimary)
-
-                    let normalized = AccountabilityCodeGenerator.normalizeSeed(friendSeedInput)
-                    if normalized.count == 6 {
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            Text(AccountabilityCodeGenerator.code(forSeed: normalized, at: context.date))
-                                .font(.system(.title3, design: .monospaced, weight: .heavy))
-                                .foregroundStyle(FajrTheme.emerald)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(FajrTheme.emerald.opacity(0.14))
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
+                let normalized = AccountabilityCodeGenerator.normalizeSeed(friendSeedInput)
+                if normalized.count == 6 {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(AccountabilityCodeGenerator.code(forSeed: normalized, at: context.date))
+                            .font(FajrType.code)
+                            .foregroundStyle(FajrTheme.sage)
                     }
                 }
             }
+            .listRowBackground(FajrTheme.surface)
+        } header: {
+            Text("Accountability Partner")
+        } footer: {
+            Text("Enter a friend's pairing code above to generate their current 4-digit unlock code. Your app selections never leave this iPhone.")
         }
-        .padding(16)
-        .fajrCard()
-    }
-
-    private var privacyFooter: some View {
-        Text("FajrClub uses Apple's opaque ApplicationToken values strictly on-device. Zero app usage data or screen time history ever leaves your iPhone.")
-            .font(.caption2)
-            .foregroundStyle(FajrTheme.textMuted)
-            .multilineTextAlignment(.center)
-            .padding(.top, 4)
-            .padding(.bottom, 16)
     }
 
     private func syncShieldSchedules() {

@@ -2,13 +2,13 @@ import ManagedSettings
 import ManagedSettingsUI
 import UIKit
 
-/// Renders FajrClub's calm dark-dawn branded shield screen over user-selected
-/// distracting apps during Pre-Fajr Bedtime Wind-Down and Salah Focus Windows.
+/// Renders FajrClub's tranquil warm-obsidian shield over paused apps during
+/// Pre-Fajr Bedtime and Salah Focus Windows.
 final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
-    private let obsidian = UIColor(red: 0.035, green: 0.047, blue: 0.071, alpha: 1.0)
-    private let horizonGold = UIColor(red: 0.898, green: 0.663, blue: 0.322, alpha: 1.0)
-    private let softWhite = UIColor(red: 0.96, green: 0.97, blue: 0.99, alpha: 1.0)
-    private let mutedText = UIColor(red: 0.72, green: 0.76, blue: 0.84, alpha: 1.0)
+    private let canvas = UIColor(red: 0.043, green: 0.043, blue: 0.051, alpha: 1.0)
+    private let copper = UIColor(red: 0.875, green: 0.627, blue: 0.369, alpha: 1.0)
+    private let ink = UIColor(red: 0.961, green: 0.949, blue: 0.922, alpha: 1.0)
+    private let mutedInk = UIColor(red: 0.647, green: 0.631, blue: 0.604, alpha: 1.0)
 
     override func configuration(shielding application: Application) -> ShieldConfiguration {
         makeShieldConfiguration(targetName: application.localizedDisplayName)
@@ -34,26 +34,26 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
     private func makeShieldConfiguration(targetName: String?) -> ShieldConfiguration {
         let reason = FocusShieldStateStore.activeReason ?? .manualFocus
-        let iconConfig = UIImage.SymbolConfiguration(pointSize: 48, weight: .semibold)
-        let icon = UIImage(systemName: "moon.stars.fill", withConfiguration: iconConfig)?
-            .withTintColor(horizonGold, renderingMode: .alwaysOriginal)
+        let iconConfig = UIImage.SymbolConfiguration(pointSize: 44, weight: .regular)
+        let icon = UIImage(systemName: "moon", withConfiguration: iconConfig)?
+            .withTintColor(copper, renderingMode: .alwaysOriginal)
 
         let subtitleText: String
         if let targetName, !targetName.isEmpty {
-            subtitleText = "\(targetName) is paused by FajrClub. \(reason.shieldSubtitle)"
+            subtitleText = "\(targetName) is paused. \(reason.shieldSubtitle)"
         } else {
             subtitleText = reason.shieldSubtitle
         }
 
         return ShieldConfiguration(
             backgroundBlurStyle: .systemUltraThinMaterialDark,
-            backgroundColor: obsidian,
+            backgroundColor: canvas,
             icon: icon,
-            title: ShieldConfiguration.Label(text: reason.shieldTitle, color: softWhite),
-            subtitle: ShieldConfiguration.Label(text: subtitleText, color: mutedText),
-            primaryButtonLabel: ShieldConfiguration.Label(text: "Keep Focused", color: obsidian),
-            primaryButtonBackgroundColor: horizonGold,
-            secondaryButtonLabel: ShieldConfiguration.Label(text: "I'm Ready to Pray", color: horizonGold)
+            title: ShieldConfiguration.Label(text: reason.shieldTitle, color: ink),
+            subtitle: ShieldConfiguration.Label(text: subtitleText, color: mutedInk),
+            primaryButtonLabel: ShieldConfiguration.Label(text: "Stay Focused", color: canvas),
+            primaryButtonBackgroundColor: copper,
+            secondaryButtonLabel: ShieldConfiguration.Label(text: "Open FajrClub", color: copper)
         )
     }
 }
