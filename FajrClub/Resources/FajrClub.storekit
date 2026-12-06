@@ -31,8 +31,8 @@
     }
   ],
   "settings" : {
-    "_applicationInternalID" : "6740000001",
-    "_developerTeamID" : "FAJRCLUB01",
+    "_applicationInternalID" : "6843733341",
+    "_developerTeamID" : "M435FKXH48",
     "_failTransactionsEnabled" : false,
     "_lastSynchronizedDate" : 786672000.0,
     "_locale" : "en_US",
@@ -100,15 +100,7 @@
       "subscriptions" : [
         {
           "adHocOffers" : [
-            {
-              "displayPrice" : "25.49",
-              "internalID" : "MSA_PARTNER_15OFF_01",
-              "numberOfPeriods" : 1,
-              "offerID" : "msa_partner_15off",
-              "paymentMode" : "payUpFront",
-              "referenceName" : "MSA Partner 15% Off",
-              "subscriptionPeriod" : "P1Y"
-            }
+
           ],
           "codeOffers" : [
 

@@ -75,11 +75,12 @@ public struct PaywallView: View {
                 .foregroundStyle(FajrTheme.emerald)
 
             comparisonRow(feature: "Local Prayer Times, Qibla & Basic Fajr Alarm", free: true, pro: true)
-            comparisonRow(feature: "Join 1 MSA / Friend 5 AM Club", free: true, pro: true)
-            comparisonRow(feature: "Pro Wake Missions (Dhikr, Wudu, Quick Math)", free: false, pro: true)
-            comparisonRow(feature: "Suhoor Alarms & 30s Anti-Snooze Failsafe", free: false, pro: true)
-            comparisonRow(feature: "Dynamic Island & Ramadan Suhoor/Iftar Live Activity", free: false, pro: true)
-            comparisonRow(feature: "Create Unlimited MSA & Friend Streak Clubs", free: false, pro: true)
+            comparisonRow(feature: "Join 1 MSA / Friend Club & Shield 1 App", free: true, pro: true)
+            comparisonRow(feature: "Pro Wake Missions (Dhikr, Wudu, Barcode, Math)", free: false, pro: true)
+            comparisonRow(feature: "Suhoor, Tahajjud, 5-Prayer Alarms & 30s Failsafe", free: false, pro: true)
+            comparisonRow(feature: "Unlimited Focus Shield Apps + Partner Lock Code", free: false, pro: true)
+            comparisonRow(feature: "Dynamic Island Live Activities & Weekly Streak Freeze", free: false, pro: true)
+            comparisonRow(feature: "Create & Join Unlimited MSA Streak Clubs", free: false, pro: true)
         }
         .padding(16)
         .fajrCard()

@@ -38,6 +38,9 @@ public struct ClubView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .refreshable {
+                await appState.clubService.loadJoinedClubs()
+            }
         }
         .navigationTitle("5 AM Clubs")
         .navigationBarTitleDisplayMode(.large)
@@ -45,7 +48,11 @@ public struct ClubView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     HapticEngine.light()
-                    showCreateSheet = true
+                    if !appState.subscriptionService.isPro {
+                        appState.presentPaywall(headline: "Create & lead unlimited MSA & friend clubs")
+                    } else {
+                        showCreateSheet = true
+                    }
                 } label: {
                     Label("Create Club", systemImage: "plus.circle.fill")
                         .font(.subheadline.weight(.bold))
@@ -324,6 +331,12 @@ public struct ClubView: View {
     }
 
     private func submitJoin(code: String) async {
+        let normalized = ClubCodeValidator.normalize(code)
+        let alreadyMember = appState.clubService.joinedClubs.contains { $0.code == normalized }
+        if !alreadyMember && !appState.subscriptionService.isPro && !appState.clubService.joinedClubs.isEmpty {
+            appState.presentPaywall(headline: "Join & lead unlimited MSA & friend clubs")
+            return
+        }
         do {
             let joined = try await appState.clubService.joinClub(
                 code: code,
