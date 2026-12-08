@@ -6,7 +6,6 @@ public struct SettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
 
-    @State private var showAdjustmentsSheet = false
     @State private var showCitySearchSheet = false
     @State private var showManageSubscriptions = false
     @State private var showDeleteClubConfirm = false
@@ -22,9 +21,7 @@ public struct SettingsView: View {
 
         Form {
             subscriptionSection
-            focusShieldSection
-            prayerTimesSection(prefs: $bindableState.preferences)
-            locationSection
+            prayerAndFocusSection(prefs: $bindableState.preferences)
             preferencesSection(prefs: $bindableState.preferences)
             partnerCodeSection
             legalAndDataSection
@@ -33,9 +30,6 @@ public struct SettingsView: View {
         .background(FajrDawnCanvas())
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
-        .sheet(isPresented: $showAdjustmentsSheet) {
-            ManualAdjustmentsSheet(adjustments: $bindableState.preferences.adjustments)
-        }
         .sheet(isPresented: $showCitySearchSheet) {
             CitySearchSheet { selected in
                 appState.preferences.manualLocation = selected
@@ -130,114 +124,64 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Focus Shield
+    // MARK: - Prayer & Focus (Calm Progressive Disclosure)
 
-    private var focusShieldSection: some View {
+    private func prayerAndFocusSection(prefs: Binding<UserPreferences>) -> some View {
         let shield = appState.focusShieldService
         return Section {
             NavigationLink {
                 FocusShieldView()
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: shield.isShieldEngaged ? "shield.fill" : "shield")
-                        .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.shieldSlate)
-                        .frame(width: 24)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Focus Shield")
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Text(
-                            shield.isShieldEngaged
-                                ? "Active now"
-                                : (shield.activeScheduleCount > 0
-                                    ? "\(shield.activeScheduleCount) \(shield.activeScheduleCount == 1 ? "schedule" : "schedules") active"
-                                    : "Quiet apps before Fajr and during prayer")
-                        )
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
-                    }
-                }
-            }
-            .listRowBackground(FajrTheme.surface)
-        } header: {
-            Text("Focus")
-        }
-    }
-
-    // MARK: - Prayer Times
-
-    private func prayerTimesSection(prefs: Binding<UserPreferences>) -> some View {
-        Section {
-            Picker("Calculation Method", selection: prefs.calculationMethod) {
-                ForEach(CalculationMethod.allCases) { method in
-                    Text(method.displayName).tag(method)
-                }
-            }
-            .listRowBackground(FajrTheme.surface)
-
-            Picker("Asr Madhhab", selection: prefs.asrMadhhab) {
-                ForEach(AsrMadhhab.allCases) { madhhab in
-                    Text(madhhab.displayName).tag(madhhab)
-                }
-            }
-            .listRowBackground(FajrTheme.surface)
-
-            Picker("High-Latitude Rule", selection: prefs.highLatitudeRule) {
-                ForEach(HighLatitudeRule.allCases) { rule in
-                    Text(rule.displayName).tag(rule)
-                }
-            }
-            .listRowBackground(FajrTheme.surface)
-
-            Picker("Hijri Date Offset", selection: prefs.hijriDayOffset) {
-                ForEach(-2...2, id: \.self) { offset in
-                    Text(offset == 0 ? "Standard" : (offset > 0 ? "+\(offset)d" : "\(offset)d")).tag(offset)
-                }
-            }
-            .listRowBackground(FajrTheme.surface)
-
-            Button {
-                showAdjustmentsSheet = true
-            } label: {
                 HStack {
-                    Label("Minute Adjustments", systemImage: "slider.horizontal.3")
+                    Label("Focus Shield", systemImage: shield.isShieldEngaged ? "shield.fill" : "shield")
                         .foregroundStyle(FajrTheme.textPrimary)
                     Spacer()
-                    Text(adjustmentsSummary(prefs.adjustments.wrappedValue))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    Text(
+                        shield.isShieldEngaged
+                            ? "Active"
+                            : (shield.activeScheduleCount > 0 ? "\(shield.activeScheduleCount) active" : "Off")
+                    )
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.textSecondary)
                 }
             }
             .listRowBackground(FajrTheme.surface)
-        } header: {
-            Text("Prayer Times")
-        } footer: {
-            Text("Calculated offline on your iPhone. Confirm local masjid iqamah times.")
-        }
-    }
 
-    // MARK: - Location
-
-    private var locationSection: some View {
-        Section {
-            HStack {
-                Label("Current City", systemImage: "location")
-                Spacer()
-                Text(appState.locationService.activeLocation.cityName)
-                    .foregroundStyle(FajrTheme.textSecondary)
+            NavigationLink {
+                PrayerCalculationSettingsView(prefs: prefs)
+            } label: {
+                HStack {
+                    Label("Prayer Calculation", systemImage: "clock")
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Spacer()
+                    Text(prefs.calculationMethod.wrappedValue.shortName)
+                        .font(.subheadline)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
             }
             .listRowBackground(FajrTheme.surface)
 
             Button {
                 showCitySearchSheet = true
             } label: {
-                Label("Change City or Use GPS", systemImage: "globe")
-                    .foregroundStyle(FajrTheme.accent)
+                HStack {
+                    Label("Location", systemImage: "location")
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Spacer()
+                    Text(appState.locationService.activeLocation.cityName)
+                        .font(.subheadline)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FajrTheme.textTertiary)
+                }
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Location")
+            Text("Prayer & Focus")
         } footer: {
-            Text("Coordinates stay on your iPhone and are never uploaded.")
+            Text("Prayer times calculate offline on your iPhone. Coordinates never leave this device.")
         }
     }
 
@@ -371,16 +315,16 @@ public struct SettingsView: View {
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Display & Profile")
+            Text("Routine & Profile")
         }
     }
 
-    // MARK: - Partner Code
+    // MARK: - Partner & Creator Code
 
     private var partnerCodeSection: some View {
         Section {
             HStack {
-                TextField("MSA or partner code", text: $affiliateCodeInput)
+                TextField("MSA or creator code", text: $affiliateCodeInput)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .font(FajrType.code)
@@ -413,9 +357,9 @@ public struct SettingsView: View {
                 .listRowBackground(FajrTheme.surface)
             }
         } header: {
-            Text("MSA Partner Code")
+            Text("Partner & Creator Code")
         } footer: {
-            Text("Attributes 20% of net Pro proceeds to your MSA's Ramadan Iftar fund.")
+            Text("Attributes 20% of net Pro proceeds to your MSA or creator partner.")
         }
     }
 
@@ -461,13 +405,8 @@ public struct SettingsView: View {
         } header: {
             Text("Privacy & Data")
         } footer: {
-            Text("FajrClub 1.0")
+            Text("FajrClub \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
         }
-    }
-
-    private func adjustmentsSummary(_ adj: PrayerAdjustments) -> String {
-        let nonZero = [adj.fajr, adj.sunrise, adj.dhuhr, adj.asr, adj.maghrib, adj.isha].filter { $0 != 0 }.count
-        return nonZero == 0 ? "None" : "\(nonZero) adjusted"
     }
 
     private func markTodayExcusedInSwiftData() {
@@ -510,6 +449,73 @@ public struct SettingsView: View {
         displayNameInput = ""
         HapticEngine.success()
         settingsToast = "Local prayer logs, alarms, and Focus Shield settings were reset."
+    }
+}
+
+private struct PrayerCalculationSettingsView: View {
+    @Binding var prefs: UserPreferences
+    @State private var showAdjustmentsSheet = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Calculation Method", selection: $prefs.calculationMethod) {
+                    ForEach(CalculationMethod.allCases) { method in
+                        Text(method.displayName).tag(method)
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+
+                Picker("Asr Madhhab", selection: $prefs.asrMadhhab) {
+                    ForEach(AsrMadhhab.allCases) { madhhab in
+                        Text(madhhab.displayName).tag(madhhab)
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+
+                Picker("High-Latitude Rule", selection: $prefs.highLatitudeRule) {
+                    ForEach(HighLatitudeRule.allCases) { rule in
+                        Text(rule.displayName).tag(rule)
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+
+                Picker("Hijri Date Offset", selection: $prefs.hijriDayOffset) {
+                    ForEach(-2...2, id: \.self) { offset in
+                        Text(offset == 0 ? "Standard" : (offset > 0 ? "+\(offset)d" : "\(offset)d")).tag(offset)
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+
+                Button {
+                    showAdjustmentsSheet = true
+                } label: {
+                    HStack {
+                        Label("Minute Adjustments", systemImage: "slider.horizontal.3")
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Spacer()
+                        Text(adjustmentsSummary(prefs.adjustments))
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+            } footer: {
+                Text("Calculated offline on your iPhone. Confirm local masjid iqamah times.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(FajrDawnCanvas())
+        .navigationTitle("Prayer Calculation")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showAdjustmentsSheet) {
+            ManualAdjustmentsSheet(adjustments: $prefs.adjustments)
+        }
+    }
+
+    private func adjustmentsSummary(_ adj: PrayerAdjustments) -> String {
+        let nonZero = [adj.fajr, adj.sunrise, adj.dhuhr, adj.asr, adj.maghrib, adj.isha].filter { $0 != 0 }.count
+        return nonZero == 0 ? "None" : "\(nonZero) adjusted"
     }
 }
 
