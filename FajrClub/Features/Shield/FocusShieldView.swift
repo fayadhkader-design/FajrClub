@@ -10,7 +10,6 @@ public struct FocusShieldView: View {
     @State private var showActivityPicker = false
     @State private var draftSelection = FamilyActivitySelection()
     @State private var partnerUnlockInput = ""
-    @State private var friendSeedInput = ""
     @State private var showEmergencyConfirm = false
 
     private let windowDurations = [15, 20, 30, 45]
@@ -245,29 +244,12 @@ public struct FocusShieldView: View {
         let summary = shield.selectionSummary
         return Section {
             HStack {
-                Text("Apps")
+                Text("Selected")
+                    .foregroundStyle(FajrTheme.textPrimary)
                 Spacer()
-                Text("\(summary.applicationCount)")
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
-            .listRowBackground(FajrTheme.surface)
-
-            HStack {
-                Text("Categories")
-                Spacer()
-                Text("\(summary.categoryCount)")
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(FajrTheme.textSecondary)
-            }
-            .listRowBackground(FajrTheme.surface)
-
-            HStack {
-                Text("Websites")
-                Spacer()
-                Text("\(summary.webDomainCount)")
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(FajrTheme.textSecondary)
+                Text(selectionSummaryText(summary))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(summary.isEmpty ? FajrTheme.textTertiary : FajrTheme.textSecondary)
             }
             .listRowBackground(FajrTheme.surface)
 
@@ -290,6 +272,20 @@ public struct FocusShieldView: View {
                     .foregroundStyle(FajrTheme.textTertiary)
             }
         }
+    }
+
+    private func selectionSummaryText(_ summary: FocusShieldSelectionSummary) -> String {
+        var parts: [String] = []
+        if summary.applicationCount > 0 {
+            parts.append("\(summary.applicationCount) \(summary.applicationCount == 1 ? "app" : "apps")")
+        }
+        if summary.categoryCount > 0 {
+            parts.append("\(summary.categoryCount) \(summary.categoryCount == 1 ? "category" : "categories")")
+        }
+        if summary.webDomainCount > 0 {
+            parts.append("\(summary.webDomainCount) \(summary.webDomainCount == 1 ? "site" : "sites")")
+        }
+        return parts.isEmpty ? "None" : parts.joined(separator: ", ")
     }
 
     // MARK: - Schedules
@@ -437,87 +433,27 @@ public struct FocusShieldView: View {
         }
     }
 
-    // MARK: - Partner Lock
+    // MARK: - Partner Lock (Pushed Sub-Page)
 
     private var partnerLockSection: some View {
         Section {
-            Toggle(isOn: Binding(
-                get: { shield.config.strictPartnerUnlockEnabled },
-                set: { newValue in
-                    if newValue && !appState.subscriptionService.isPro {
-                        appState.presentPaywall(headline: "Add an accountability partner lock to Focus Shield.")
-                        return
-                    }
-                    shield.config.strictPartnerUnlockEnabled = newValue
-                }
-            )) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Partner Lock")
-                        Text("Require a rotating 4-digit friend code to unlock early")
-                            .font(.footnote)
-                            .foregroundStyle(FajrTheme.textSecondary)
-                    }
-                    if !appState.subscriptionService.isPro {
-                        Spacer()
-                        FajrQuietBadge("Pro")
-                    }
-                }
-            }
-            .tint(FajrTheme.accent)
-            .listRowBackground(FajrTheme.surface)
-
-            if shield.config.strictPartnerUnlockEnabled {
+            NavigationLink {
+                PartnerLockSettingsView()
+            } label: {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Your Pairing Code")
-                            .font(.footnote)
-                            .foregroundStyle(FajrTheme.textSecondary)
-                        Text(shield.config.partnerPairingSeed)
-                            .font(FajrType.code)
-                            .foregroundStyle(FajrTheme.accent)
-                    }
+                    Label("Accountability Partner", systemImage: "person.2")
+                        .foregroundStyle(FajrTheme.textPrimary)
                     Spacer()
-                    ShareLink(
-                        item: "Be my FajrClub accountability partner. Enter code \(shield.config.partnerPairingSeed) in FajrClub Focus Shield whenever I need an unlock code."
-                    ) {
-                        Image(systemName: "square.and.arrow.up")
-                            .foregroundStyle(FajrTheme.accent)
-                    }
-                    .padding(.trailing, 8)
-
-                    Button {
-                        shield.regeneratePartnerSeed()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .foregroundStyle(FajrTheme.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Regenerate pairing code")
-                }
-                .listRowBackground(FajrTheme.surface)
-            }
-
-            HStack(spacing: 12) {
-                TextField("Friend's 6-character code", text: $friendSeedInput)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .font(FajrType.code)
-
-                let normalized = AccountabilityCodeGenerator.normalizeSeed(friendSeedInput)
-                if normalized.count == 6 {
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(AccountabilityCodeGenerator.code(forSeed: normalized, at: context.date))
-                            .font(FajrType.code)
-                            .foregroundStyle(FajrTheme.sage)
-                    }
+                    Text(shield.config.strictPartnerUnlockEnabled ? "On" : "Off")
+                        .font(.subheadline)
+                        .foregroundStyle(shield.config.strictPartnerUnlockEnabled ? FajrTheme.sage : FajrTheme.textSecondary)
                 }
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Accountability Partner")
+            Text("Accountability")
         } footer: {
-            Text("Enter a friend's pairing code above to generate their current 4-digit unlock code. Your app selections never leave this iPhone.")
+            Text("Optionally require a friend's rotating code to unlock early. Your app selections never leave this iPhone.")
         }
     }
 
@@ -529,5 +465,110 @@ public struct FocusShieldView: View {
             excusedPaused: appState.preferences.excusedModeEnabled && appState.preferences.pauseShieldWhenExcused,
             fajrOffsetMinutes: appState.preferences.fajrAlarmOffsetMinutes
         )
+    }
+}
+
+// MARK: - Focused Sub-Page: Accountability Partner Lock
+
+private struct PartnerLockSettingsView: View {
+    @Environment(AppState.self) private var appState
+    @State private var friendSeedInput = ""
+
+    private var shield: FocusShieldService {
+        appState.focusShieldService
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(
+                    get: { shield.config.strictPartnerUnlockEnabled },
+                    set: { newValue in
+                        if newValue && !appState.subscriptionService.isPro {
+                            appState.presentPaywall(headline: "Add an accountability partner lock to Focus Shield.")
+                            return
+                        }
+                        shield.config.strictPartnerUnlockEnabled = newValue
+                    }
+                )) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Partner Lock")
+                            Text("Require a rotating 4-digit friend code to unlock early")
+                                .font(.footnote)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                        if !appState.subscriptionService.isPro {
+                            Spacer()
+                            FajrQuietBadge("Pro")
+                        }
+                    }
+                }
+                .tint(FajrTheme.accent)
+                .listRowBackground(FajrTheme.surface)
+
+                if shield.config.strictPartnerUnlockEnabled {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your Pairing Code")
+                                .font(.footnote)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                            Text(shield.config.partnerPairingSeed)
+                                .font(FajrType.code)
+                                .foregroundStyle(FajrTheme.accent)
+                        }
+                        Spacer()
+                        ShareLink(
+                            item: "Be my FajrClub accountability partner. Enter code \(shield.config.partnerPairingSeed) in FajrClub Focus Shield whenever I need an unlock code."
+                        ) {
+                            Image(systemName: "square.and.arrow.up")
+                                .foregroundStyle(FajrTheme.accent)
+                        }
+                        .padding(.trailing, 8)
+
+                        Button {
+                            shield.regeneratePartnerSeed()
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Regenerate pairing code")
+                    }
+                    .listRowBackground(FajrTheme.surface)
+                }
+            } header: {
+                Text("Your Lock")
+            } footer: {
+                Text("Includes one emergency override per day so you are never locked out.")
+            }
+
+            Section {
+                HStack(spacing: 12) {
+                    TextField("Friend's 6-character code", text: $friendSeedInput)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(FajrType.code)
+
+                    let normalized = AccountabilityCodeGenerator.normalizeSeed(friendSeedInput)
+                    if normalized.count == 6 {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(AccountabilityCodeGenerator.code(forSeed: normalized, at: context.date))
+                                .font(FajrType.code)
+                                .foregroundStyle(FajrTheme.sage)
+                        }
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+            } header: {
+                Text("Unlock a Friend")
+            } footer: {
+                Text("Enter a friend's pairing code above to generate their current 4-digit unlock code.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(FajrDawnCanvas())
+        .navigationTitle("Accountability Partner")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
