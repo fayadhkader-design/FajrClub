@@ -579,3 +579,78 @@ public enum IslamicCalendarHelper {
         return sunnahFastReason(for: tomorrow, dayOffset: dayOffset, timeZone: timeZone)
     }
 }
+
+// MARK: - Regional Calculation Auto-Detection & Onboarding Optimizer
+
+public extension CalculationMethod {
+    /// Picks the standard regional prayer calculation method automatically from coordinates
+    /// so most users never need to decipher twilight angles during onboarding.
+    static func recommended(forLatitude lat: Double, longitude lon: Double) -> CalculationMethod {
+        // North America (US, Canada, Mexico)
+        if lon >= -170 && lon <= -50 && lat >= 14 && lat <= 75 {
+            return .isna
+        }
+        // Arabian Peninsula (Saudi Arabia, UAE, Qatar, Kuwait, Bahrain, Oman, Yemen)
+        if lat >= 12 && lat <= 32.5 && lon >= 34 && lon <= 60 {
+            return .ummAlQura
+        }
+        // South Asia (Pakistan, India, Bangladesh, Afghanistan, Sri Lanka)
+        if lat >= 5 && lat <= 38 && lon > 60 && lon <= 98 {
+            return .karachi
+        }
+        // Egypt & North / Sub-Saharan Africa
+        if lat >= -35 && lat <= 37.5 && lon >= -18 && lon < 34 {
+            return .egyptian
+        }
+        // UK, Europe, Southeast Asia & Global default
+        return .mwl
+    }
+}
+
+public enum FajrSleeperProfile: String, CaseIterable, Identifiable, Sendable {
+    case light
+    case snoozer
+    case deep
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .light: "I wake up easily"
+        case .snoozer: "I hit snooze too often"
+        case .deep: "I sleep through alarms"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .light: "Gentle chime and a quick check-in"
+        case .snoozer: "Clear alarm plus a pre-Sunrise safety net"
+        case .deep: "Stronger bell, early offset, and out-of-bed focus"
+        }
+    }
+}
+
+public enum FajrMainObstacle: String, CaseIterable, Identifiable, Sendable {
+    case lateScrolling
+    case silentMode
+    case wakingAlone
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .lateScrolling: "Staying up scrolling late"
+        case .silentMode: "Phone on Silent or Sleep Focus"
+        case .wakingAlone: "Waking up without accountability"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .lateScrolling: "We'll calculate your ideal bedtime and wind-down alert"
+        case .silentMode: "We'll set up native alarms that break through Silent Mode"
+        case .wakingAlone: "We'll get you ready for private 5 AM clubs"
+        }
+    }
+}

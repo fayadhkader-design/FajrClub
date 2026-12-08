@@ -305,6 +305,58 @@ public struct UserPreferences: Codable, Hashable, Sendable {
         silentPrayerBanners = try c.decodeIfPresent(Bool.self, forKey: .silentPrayerBanners) ?? false
         preSunriseLastCallMinutes = try c.decodeIfPresent(Int.self, forKey: .preSunriseLastCallMinutes) ?? 15
     }
+
+    /// Tailors alarm tone, offset, Last Call, bedtime reminders, and regional calculation
+    /// automatically from the user's onboarding answers.
+    public mutating func applyOnboardingProfile(
+        sleeper: FajrSleeperProfile,
+        obstacle: FajrMainObstacle,
+        location: PrayerLocation,
+        didManuallyChooseMethod: Bool = false,
+        isPro: Bool = false
+    ) {
+        if !didManuallyChooseMethod {
+            calculationMethod = CalculationMethod.recommended(
+                forLatitude: location.latitude,
+                longitude: location.longitude
+            )
+        }
+
+        fajrAlarmEnabled = true
+
+        switch sleeper {
+        case .light:
+            alarmTone = .dawnHorizon
+            fajrAlarmOffsetMinutes = 0
+            preSunriseLastCallMinutes = 15
+            wakeMission = .tapAwake
+        case .snoozer:
+            alarmTone = .dawnHorizon
+            fajrAlarmOffsetMinutes = 0
+            preSunriseLastCallMinutes = 20
+            wakeMission = isPro ? .morningDhikr : .tapAwake
+            failsafeReRingEnabled = isPro
+        case .deep:
+            alarmTone = .fajrBell
+            fajrAlarmOffsetMinutes = -10
+            preSunriseLastCallMinutes = 20
+            wakeMission = isPro ? .wuduCheckIn : .tapAwake
+            failsafeReRingEnabled = isPro
+        }
+
+        switch obstacle {
+        case .lateScrolling:
+            wakeGoalDescription = "Wind down early and wake up for Fajr"
+            sleepCycleGoal = 5
+            bedtimeWindDownReminderEnabled = true
+        case .silentMode:
+            wakeGoalDescription = "Wake up reliably even in Silent Mode"
+            bedtimeWindDownReminderEnabled = false
+        case .wakingAlone:
+            wakeGoalDescription = "Pray Fajr with friends or an MSA"
+            bedtimeWindDownReminderEnabled = false
+        }
+    }
 }
 
 public enum UserPreferencesStore {
