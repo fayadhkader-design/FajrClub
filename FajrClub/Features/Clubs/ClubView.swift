@@ -39,7 +39,7 @@ public struct ClubView: View {
                         }
                     }
 
-                    Text("MSA partner codes share 20% of net Pro proceeds with your chapter's Ramadan Iftar fund.")
+                    Text("MSA and creator partner codes share 20% of net Pro proceeds.")
                         .font(.footnote)
                         .foregroundStyle(FajrTheme.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -410,6 +410,11 @@ public struct ClubView: View {
             feedbackMessage = "Joined \(joined.name)."
             joinCodeInput = ""
             HapticEngine.success()
+
+            if appState.subscriptionService.appliedAffiliate == nil,
+               let partner = await appState.clubService.validateAffiliateCode(joined.code) {
+                _ = await appState.subscriptionService.applyAffiliateCode(partner.code) { _ in partner }
+            }
         } catch {
             feedbackIsError = true
             feedbackMessage = error.localizedDescription

@@ -130,11 +130,17 @@ public final class StoreKitSubscriptionService: SubscriptionServicing {
 
         let affiliateSuffix: String = {
             guard let partner = appliedAffiliate else { return "" }
+            if partner.partnerType == "creator" {
+                return " \(partner.iftarSharePercent)% of net proceeds support \(partner.partnerName)."
+            }
             return " \(partner.iftarSharePercent)% of net proceeds donated to \(partner.partnerName)'s Ramadan Iftar fund."
         }()
 
         let annualBadge: String = {
-            if appliedAffiliate != nil {
+            if let partner = appliedAffiliate {
+                if partner.partnerType == "creator" {
+                    return isAnnualIntroOfferEligible ? "7-Day Free Trial · Partner" : "20% Partner Support"
+                }
                 return isAnnualIntroOfferEligible ? "7-Day Free Trial · 20% to MSA" : "20% to MSA Iftar Fund"
             }
             return isAnnualIntroOfferEligible ? "7-Day Free Trial" : "Best Value"
