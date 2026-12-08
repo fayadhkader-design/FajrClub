@@ -147,6 +147,8 @@ public struct FajrClubApp: App {
         case "paywall":
             appState.selectedTab = .today
             appState.presentPaywall(headline: "Protect every Fajr.")
+        case "onboarding":
+            appState.preferences.hasCompletedOnboarding = false
         default:
             break
         }

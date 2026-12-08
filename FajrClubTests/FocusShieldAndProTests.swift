@@ -225,4 +225,53 @@ final class FocusShieldAndProTests: XCTestCase {
         XCTAssertFalse(decoded.syncBedtimeToFajr)
         XCTAssertEqual(decoded.sleepCycleTarget, 5)
     }
+
+    func testRegionalCalculationMethodRecommendation() {
+        // Chapel Hill, NC -> ISNA
+        XCTAssertEqual(CalculationMethod.recommended(forLatitude: 35.9132, longitude: -79.0558), .isna)
+        // Makkah -> Umm al-Qura
+        XCTAssertEqual(CalculationMethod.recommended(forLatitude: 21.4225, longitude: 39.8262), .ummAlQura)
+        // Karachi -> Karachi
+        XCTAssertEqual(CalculationMethod.recommended(forLatitude: 24.8607, longitude: 67.0011), .karachi)
+        // Cairo -> Egyptian
+        XCTAssertEqual(CalculationMethod.recommended(forLatitude: 30.0444, longitude: 31.2357), .egyptian)
+        // London -> MWL
+        XCTAssertEqual(CalculationMethod.recommended(forLatitude: 51.5074, longitude: -0.1278), .mwl)
+    }
+
+    func testOnboardingProfileOptimizerTailorsPreferences() {
+        let makkah = PrayerLocation(latitude: 21.4225, longitude: 39.8262, cityName: "Makkah")
+
+        // Deep sleeper + late scrolling (Free)
+        var deepFree = UserPreferences()
+        deepFree.applyOnboardingProfile(sleeper: .deep, obstacle: .lateScrolling, location: makkah, isPro: false)
+        XCTAssertEqual(deepFree.calculationMethod, .ummAlQura)
+        XCTAssertEqual(deepFree.alarmTone, .fajrBell)
+        XCTAssertEqual(deepFree.fajrAlarmOffsetMinutes, -10)
+        XCTAssertEqual(deepFree.preSunriseLastCallMinutes, 20)
+        XCTAssertEqual(deepFree.wakeMission, .tapAwake)
+        XCTAssertFalse(deepFree.failsafeReRingEnabled)
+        XCTAssertTrue(deepFree.bedtimeWindDownReminderEnabled)
+
+        // Deep sleeper + late scrolling (Pro)
+        var deepPro = UserPreferences()
+        deepPro.applyOnboardingProfile(sleeper: .deep, obstacle: .lateScrolling, location: makkah, isPro: true)
+        XCTAssertEqual(deepPro.wakeMission, .wuduCheckIn)
+        XCTAssertTrue(deepPro.failsafeReRingEnabled)
+
+        // Light sleeper + manual calculation method preserved
+        var manual = UserPreferences(calculationMethod: .moonsighting)
+        manual.applyOnboardingProfile(
+            sleeper: .light,
+            obstacle: .silentMode,
+            location: makkah,
+            didManuallyChooseMethod: true,
+            isPro: false
+        )
+        XCTAssertEqual(manual.calculationMethod, .moonsighting)
+        XCTAssertEqual(manual.alarmTone, .dawnHorizon)
+        XCTAssertEqual(manual.fajrAlarmOffsetMinutes, 0)
+        XCTAssertEqual(manual.preSunriseLastCallMinutes, 15)
+        XCTAssertFalse(manual.bedtimeWindDownReminderEnabled)
+    }
 }
