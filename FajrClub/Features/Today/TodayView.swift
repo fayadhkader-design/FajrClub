@@ -358,130 +358,124 @@ public struct TodayView: View {
         }
     }
 
-    // MARK: - Quick Controls (Grouped Native Rows)
+    // MARK: - Quick Controls (2-Column Glance Bar + Slim Live Activity Row)
 
     private var quickControlsGroup: some View {
         let shield = appState.focusShieldService
         let alarmTime = FajrDateFormatting.timeString(appState.alarmService.nextArmedFajrTime ?? appState.tomorrowSchedule.fajr)
+        let shieldStatus: String = {
+            if shield.isShieldEngaged {
+                return "Active"
+            }
+            if shield.activeScheduleCount > 0 {
+                return "\(shield.activeScheduleCount) \(shield.activeScheduleCount == 1 ? "window" : "windows")"
+            }
+            return "Ready"
+        }()
 
-        return VStack(alignment: .leading, spacing: 8) {
-            FajrSectionTitle("Routine")
-
-            VStack(spacing: 0) {
-                // Fajr Alarm row
+        return VStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button {
                     HapticEngine.light()
                     appState.selectedTab = .alarm
                 } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: appState.preferences.fajrAlarmEnabled ? "alarm.fill" : "alarm")
-                            .font(.body)
-                            .foregroundStyle(appState.preferences.fajrAlarmEnabled ? FajrTheme.accent : FajrTheme.textSecondary)
-                            .frame(width: 24)
-
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: appState.preferences.fajrAlarmEnabled ? "alarm.fill" : "alarm")
+                                .font(.body)
+                                .foregroundStyle(appState.preferences.fajrAlarmEnabled ? FajrTheme.accent : FajrTheme.textSecondary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(FajrTheme.textTertiary)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Fajr Alarm")
-                                .font(.body)
-                                .foregroundStyle(FajrTheme.textPrimary)
-                            Text(appState.preferences.fajrAlarmEnabled ? "Armed for \(alarmTime)" : "Off")
-                                .font(.footnote.monospacedDigit())
+                                .font(.footnote)
                                 .foregroundStyle(FajrTheme.textSecondary)
+                            Text(appState.preferences.fajrAlarmEnabled ? alarmTime : "Off")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(FajrTheme.textPrimary)
+                                .lineLimit(1)
                         }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textTertiary)
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
+                    .fajrGroup()
                 }
                 .buttonStyle(.plain)
 
-                FajrHairline(leadingInset: 54)
-
-                // Focus Shield row
                 Button {
                     HapticEngine.light()
                     appState.showFocusShieldSheet = true
                 } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: shield.isShieldEngaged ? "shield.fill" : "shield")
-                            .font(.body)
-                            .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.shieldSlate)
-                            .frame(width: 24)
-
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: shield.isShieldEngaged ? "shield.fill" : "shield")
+                                .font(.body)
+                                .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.shieldSlate)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(FajrTheme.textTertiary)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Focus Shield")
-                                .font(.body)
-                                .foregroundStyle(FajrTheme.textPrimary)
-                            Text(
-                                shield.isShieldEngaged
-                                    ? (shield.activeReason?.shieldTitle ?? "Active now")
-                                    : (shield.activeScheduleCount > 0
-                                        ? "\(shield.activeScheduleCount) focus windows scheduled"
-                                        : "Quiet apps before Fajr and during prayer")
-                            )
-                            .font(.footnote)
-                            .foregroundStyle(FajrTheme.textSecondary)
-                            .lineLimit(1)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textTertiary)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 13)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                FajrHairline(leadingInset: 54)
-
-                // Live Activity row
-                Button {
-                    HapticEngine.medium()
-                    Task {
-                        await appState.toggleLiveActivity(fajrStreak: fajrStreak)
-                    }
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: appState.liveActivityService.isActive ? "rectangle.topthird.inset.filled" : "dock.rectangle")
-                            .font(.body)
-                            .foregroundStyle(appState.liveActivityService.isActive ? FajrTheme.sage : FajrTheme.textSecondary)
-                            .frame(width: 24)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Live Activity")
-                                .font(.body)
-                                .foregroundStyle(FajrTheme.textPrimary)
-                            Text(appState.liveActivityService.isActive ? "Active on Lock Screen · Tap to end" : "Pin countdown to Lock Screen")
                                 .font(.footnote)
                                 .foregroundStyle(FajrTheme.textSecondary)
-                        }
-
-                        Spacer()
-
-                        if appState.liveActivityService.isActive {
-                            Text("On")
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(FajrTheme.sage)
-                        } else if !appState.subscriptionService.isPro {
-                            FajrQuietBadge("Pro")
+                            Text(shieldStatus)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.textPrimary)
+                                .lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
+                    .fajrGroup()
                 }
                 .buttonStyle(.plain)
             }
-            .fajrGroup()
+
+            Button {
+                HapticEngine.medium()
+                Task {
+                    await appState.toggleLiveActivity(fajrStreak: fajrStreak)
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: appState.liveActivityService.isActive ? "rectangle.topthird.inset.filled" : "dock.rectangle")
+                        .font(.subheadline)
+                        .foregroundStyle(appState.liveActivityService.isActive ? FajrTheme.sage : FajrTheme.textSecondary)
+                        .frame(width: 20)
+
+                    Text("Lock Screen Countdown")
+                        .font(.subheadline)
+                        .foregroundStyle(FajrTheme.textPrimary)
+
+                    Spacer()
+
+                    if appState.liveActivityService.isActive {
+                        Text("On")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(FajrTheme.sage)
+                    } else if !appState.subscriptionService.isPro {
+                        FajrQuietBadge("Pro")
+                    } else {
+                        Text("Start")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+                .fajrGroup()
+            }
+            .buttonStyle(.plain)
         }
     }
 
