@@ -11,6 +11,8 @@ public struct FocusShieldView: View {
     @State private var draftSelection = FamilyActivitySelection()
     @State private var partnerUnlockInput = ""
     @State private var showEmergencyConfirm = false
+    @State private var freeLimitNotice: String?
+    @State private var localPaywallPrompt: FocusPaywallPrompt?
 
     private let windowDurations = [15, 20, 30, 45]
 
@@ -59,23 +61,34 @@ public struct FocusShieldView: View {
         .familyActivityPicker(
             headerText: appState.subscriptionService.isPro
                 ? "Choose apps or categories to pause before Fajr and during Salah."
-                : "Free includes 1 app. Upgrade to Pro for unlimited apps and categories.",
+                : "Free includes 1 individual app. Selecting All Apps, categories, or 2+ apps requires FajrClub Pro.",
             isPresented: $showActivityPicker,
             selection: $draftSelection
         )
         .onChange(of: showActivityPicker) { _, isPresented in
             if !isPresented {
+                let attemptedSummary = FocusShieldStateStore.summary(for: draftSelection)
                 let accepted = shield.applySelection(
                     draftSelection,
                     isPro: appState.subscriptionService.isPro
                 )
                 if accepted {
+                    freeLimitNotice = nil
                     syncShieldSchedules()
                 } else {
                     draftSelection = shield.selection
-                    appState.presentPaywall(headline: "Pause unlimited distracting apps and categories.")
+                    freeLimitNotice = attemptedSummary.proUpgradeReason
+                    HapticEngine.warning()
+                    let headline = attemptedSummary.proPaywallHeadline
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        localPaywallPrompt = FocusPaywallPrompt(headline: headline)
+                    }
                 }
             }
+        }
+        .sheet(item: $localPaywallPrompt) { prompt in
+            PaywallView(headline: prompt.headline)
         }
         .alert("Use Daily Override?", isPresented: $showEmergencyConfirm) {
             Button("Lift Shield", role: .destructive) {
@@ -255,14 +268,45 @@ public struct FocusShieldView: View {
 
             Button {
                 HapticEngine.light()
+                freeLimitNotice = nil
                 draftSelection = shield.selection
                 showActivityPicker = true
             } label: {
-                Text(summary.isEmpty ? "Choose Apps to Pause" : "Edit Selection")
+                Text(summary.isEmpty ? (appState.subscriptionService.isPro ? "Choose Apps to Pause" : "Pick 1 Free App") : "Edit Selection")
                     .foregroundStyle(FajrTheme.accent)
             }
             .disabled(!shield.isAuthorized)
             .listRowBackground(FajrTheme.surface)
+
+            if let freeLimitNotice, !appState.subscriptionService.isPro {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(freeLimitNotice)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Button("Upgrade to Pause All Apps") {
+                        HapticEngine.light()
+                        localPaywallPrompt = FocusPaywallPrompt(headline: "Pause all apps & categories with Pro.")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(FajrTheme.accent)
+                }
+                .padding(.vertical, 4)
+                .listRowBackground(FajrTheme.surface)
+            } else if !appState.subscriptionService.isPro {
+                Button {
+                    HapticEngine.light()
+                    localPaywallPrompt = FocusPaywallPrompt(headline: "Pause all apps & categories with Pro.")
+                } label: {
+                    HStack {
+                        Text("Pause All Apps & Categories")
+                            .font(.subheadline)
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Spacer()
+                        FajrQuietBadge("Pro")
+                    }
+                }
+                .listRowBackground(FajrTheme.surface)
+            }
         } header: {
             HStack {
                 Text("Paused Apps")
@@ -270,6 +314,10 @@ public struct FocusShieldView: View {
                 Text(appState.subscriptionService.isPro ? "Unlimited" : "1 App Free")
                     .font(.caption)
                     .foregroundStyle(FajrTheme.textTertiary)
+            }
+        } footer: {
+            if !appState.subscriptionService.isPro {
+                Text("Free includes 1 individual app (like TikTok, Instagram, or Discord). Selecting All Apps, a category, or multiple apps unlocks with FajrClub Pro.")
             }
         }
     }
@@ -314,7 +362,7 @@ public struct FocusShieldView: View {
                     get: { shield.config.syncBedtimeToFajr && appState.subscriptionService.isPro },
                     set: { newValue in
                         if newValue && !appState.subscriptionService.isPro {
-                            appState.presentPaywall(headline: "Auto-sync your bedtime shield as Fajr shifts.")
+                            localPaywallPrompt = FocusPaywallPrompt(headline: "Auto-sync your bedtime shield as Fajr shifts.")
                             return
                         }
                         shield.config.syncBedtimeToFajr = newValue
@@ -473,6 +521,7 @@ public struct FocusShieldView: View {
 private struct PartnerLockSettingsView: View {
     @Environment(AppState.self) private var appState
     @State private var friendSeedInput = ""
+    @State private var localPaywallPrompt: FocusPaywallPrompt?
 
     private var shield: FocusShieldService {
         appState.focusShieldService
@@ -485,7 +534,7 @@ private struct PartnerLockSettingsView: View {
                     get: { shield.config.strictPartnerUnlockEnabled },
                     set: { newValue in
                         if newValue && !appState.subscriptionService.isPro {
-                            appState.presentPaywall(headline: "Add an accountability partner lock to Focus Shield.")
+                            localPaywallPrompt = FocusPaywallPrompt(headline: "Add an accountability partner lock to Focus Shield.")
                             return
                         }
                         shield.config.strictPartnerUnlockEnabled = newValue
@@ -570,5 +619,13 @@ private struct PartnerLockSettingsView: View {
         .background(FajrDawnCanvas())
         .navigationTitle("Accountability Partner")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $localPaywallPrompt) { prompt in
+            PaywallView(headline: prompt.headline)
+        }
     }
+}
+
+private struct FocusPaywallPrompt: Identifiable {
+    let id = UUID()
+    let headline: String
 }
