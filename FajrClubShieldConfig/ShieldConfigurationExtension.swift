@@ -40,9 +40,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
         let subtitleText: String
         if let targetName, !targetName.isEmpty {
-            subtitleText = "\(targetName) is paused. \(reason.shieldSubtitle)"
+            subtitleText = "\(targetName) is paused. \(reason.shieldSubtitle) Tap Unlock in FajrClub, then tap the banner to open."
         } else {
-            subtitleText = reason.shieldSubtitle
+            subtitleText = "\(reason.shieldSubtitle) Tap Unlock in FajrClub, then tap the banner to open."
         }
 
         return ShieldConfiguration(
@@ -53,7 +53,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             subtitle: ShieldConfiguration.Label(text: subtitleText, color: mutedInk),
             primaryButtonLabel: ShieldConfiguration.Label(text: "Stay Focused", color: canvas),
             primaryButtonBackgroundColor: copper,
-            secondaryButtonLabel: ShieldConfiguration.Label(text: "Open FajrClub", color: copper)
+            secondaryButtonLabel: ShieldConfiguration.Label(text: "Unlock in FajrClub", color: copper)
         )
     }
 }
