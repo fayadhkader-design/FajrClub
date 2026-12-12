@@ -616,13 +616,19 @@ public struct OnboardingView: View {
                 }
             }
 
-            // Tap-to-preview sound chips (no separate radio list or play buttons)
+            // Tap-to-preview sound chips (clean 2x2 grid for all 4 alarm sounds)
             VStack(spacing: 10) {
                 Text("Sound")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(FajrTheme.textTertiary)
 
-                HStack(spacing: 8) {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 8),
+                        GridItem(.flexible(), spacing: 8)
+                    ],
+                    spacing: 8
+                ) {
                     ForEach(AlarmTone.allCases) { tone in
                         let selected = appState.preferences.alarmTone == tone
                         let playing = appState.alarmService.previewingTone == tone
@@ -634,18 +640,17 @@ public struct OnboardingView: View {
                             }
                             appState.alarmService.toggleTonePreview(tone)
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: 6) {
                                 Image(systemName: playing ? "waveform" : (selected ? "speaker.wave.2.fill" : "speaker.wave.1"))
                                     .font(.caption2.weight(.semibold))
                                 Text(tone.displayName)
-                                    .font(.footnote.weight(selected ? .semibold : .medium))
+                                    .font(.subheadline.weight(selected ? .semibold : .medium))
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
                             }
                             .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textSecondary)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 11)
-                            .padding(.horizontal, 8)
+                            .padding(.vertical, 12)
+                            .padding(.horizontal, 10)
                             .background(
                                 Capsule(style: .continuous)
                                     .fill(selected ? FajrTheme.accent.opacity(0.12) : FajrTheme.surface)
