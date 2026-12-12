@@ -6,24 +6,19 @@ public struct QiblaView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \DailyPrayerLog.dateISO, order: .reverse) private var logs: [DailyPrayerLog]
 
-    private enum Mode: String, CaseIterable {
-        case compass = "Compass"
-        case tracker = "30-Day Log"
-    }
-
-    @State private var selectedMode: Mode = .compass
     @State private var editingDayDate: Date?
     @State private var showRecordShareSheet = false
 
     public init() {}
 
     public var body: some View {
+        @Bindable var bindableState = appState
         ZStack {
             FajrDawnCanvas()
 
             VStack(spacing: 14) {
-                Picker("Section", selection: $selectedMode) {
-                    ForEach(Mode.allCases, id: \.self) { mode in
+                Picker("Section", selection: $bindableState.qiblaSection) {
+                    ForEach(QiblaTabSection.allCases, id: \.self) { mode in
                         Text(mode.rawValue).tag(mode)
                     }
                 }
@@ -33,7 +28,7 @@ public struct QiblaView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 20) {
-                        if selectedMode == .compass {
+                        if appState.qiblaSection == .compass {
                             compassSection
                         } else {
                             logSection
