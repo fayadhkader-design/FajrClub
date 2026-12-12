@@ -49,6 +49,7 @@ public final class AppState {
     public var shouldPromptDhikrUnlockOnShieldOpen: Bool = false
     public var activeMissionType: WakeMissionType = .tapAwake
     public private(set) var lastKnownFajrStreak: Int = 0
+    public private(set) var storeReviewRequestToken: Int = 0
 
     public private(set) var todaySchedule: PrayerSchedule
     public private(set) var tomorrowSchedule: PrayerSchedule
@@ -302,5 +303,82 @@ public final class AppState {
 
         showWakeMissionSheet = false
         HapticEngine.success()
+        recordPeakDelightForReview(trigger: .wakeMissionCompleted)
+    }
+
+    /// Triggers Apple's native App Store review sheet at genuine peak-delight moments
+    /// (first Wake Mission completed or hitting a 3/7/14/30-day Fajr streak), respecting
+    /// a strict 90-day cooldown and max 1 prompt per version.
+    public func recordPeakDelightForReview(trigger: StoreReviewTrigger, now: Date = .now) {
+        guard preferences.hasCompletedOnboarding else { return }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        if StoreReviewPromptPolicy.shouldPrompt(trigger: trigger, currentVersion: version, now: now) {
+            StoreReviewPromptPolicy.markPrompted(version: version, at: now)
+            storeReviewRequestToken += 1
+        }
+    }
+}
+
+public enum StoreReviewTrigger: Hashable, Sendable {
+    case wakeMissionCompleted
+    case fajrStreakMilestone(Int)
+}
+
+public enum StoreReviewPromptPolicy {
+    public static let streakMilestones: Set<Int> = [3, 7, 14, 30]
+    public static let cooldownDays: Int = 90
+
+    private static let lastPromptEpochKey = "fajrclub.review.lastPromptEpoch.v1"
+    private static let lastPromptVersionKey = "fajrclub.review.lastPromptVersion.v1"
+
+    public static func isEligibleTrigger(_ trigger: StoreReviewTrigger) -> Bool {
+        switch trigger {
+        case .wakeMissionCompleted:
+            return true
+        case .fajrStreakMilestone(let days):
+            return streakMilestones.contains(days)
+        }
+    }
+
+    public static func shouldPrompt(
+        trigger: StoreReviewTrigger,
+        currentVersion: String,
+        lastPromptDate: Date?,
+        lastPromptVersion: String?,
+        now: Date = .now
+    ) -> Bool {
+        guard isEligibleTrigger(trigger) else { return false }
+        if lastPromptVersion == currentVersion {
+            return false
+        }
+        if let lastPromptDate {
+            let elapsedDays = now.timeIntervalSince(lastPromptDate) / 86_400
+            if elapsedDays < Double(cooldownDays) {
+                return false
+            }
+        }
+        return true
+    }
+
+    public static func shouldPrompt(
+        trigger: StoreReviewTrigger,
+        currentVersion: String,
+        now: Date = .now
+    ) -> Bool {
+        let epoch = AppConstants.sharedDefaults.double(forKey: lastPromptEpochKey)
+        let lastDate: Date? = epoch > 0 ? Date(timeIntervalSince1970: epoch) : nil
+        let lastVersion = AppConstants.sharedDefaults.string(forKey: lastPromptVersionKey)
+        return shouldPrompt(
+            trigger: trigger,
+            currentVersion: currentVersion,
+            lastPromptDate: lastDate,
+            lastPromptVersion: lastVersion,
+            now: now
+        )
+    }
+
+    public static func markPrompted(version: String, at date: Date = .now) {
+        AppConstants.sharedDefaults.set(date.timeIntervalSince1970, forKey: lastPromptEpochKey)
+        AppConstants.sharedDefaults.set(version, forKey: lastPromptVersionKey)
     }
 }
