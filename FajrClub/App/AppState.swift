@@ -46,6 +46,7 @@ public final class AppState {
     public var paywallContextHeadline: String = "Protect every Fajr."
     public var showWakeMissionSheet: Bool = false
     public var showFocusShieldSheet: Bool = false
+    public var shouldPromptDhikrUnlockOnShieldOpen: Bool = false
     public var activeMissionType: WakeMissionType = .tapAwake
     public private(set) var lastKnownFajrStreak: Int = 0
 
@@ -259,6 +260,12 @@ public final class AppState {
             selectedTab = .clubs
         case "shield", "shield-unlock":
             focusShieldService.refreshState()
+            if url.host?.lowercased() == "shield-unlock",
+               focusShieldService.isShieldEngaged,
+               focusShieldService.config.dhikrUnlockEnabled,
+               !focusShieldService.config.strictPartnerUnlockEnabled {
+                shouldPromptDhikrUnlockOnShieldOpen = true
+            }
             showFocusShieldSheet = true
         default:
             selectedTab = .today
