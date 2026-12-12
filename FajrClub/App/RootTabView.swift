@@ -139,18 +139,19 @@ public struct RootTabView: View {
     }
 }
 
-/// Editorial "First Light" dawn horizon reveal played once when transitioning
+/// Editorial 2.0-second "First Light" dawn horizon reveal played once when transitioning
 /// from Onboarding into FajrClub's Today tab.
 private struct FirstLightEntranceOverlay: View {
     let nextFajrTime: Date
     let onFinished: () -> Void
 
     @State private var veilOpacity: Double = 0
+    @State private var arcProgress: CGFloat = 0
     @State private var horizonProgress: CGFloat = 0.04
-    @State private var glowScale: CGFloat = 0.72
+    @State private var glowScale: CGFloat = 0.65
     @State private var glowOpacity: Double = 0
     @State private var textOpacity: Double = 0
-    @State private var textOffset: CGFloat = 14
+    @State private var textOffset: CGFloat = 16
     @State private var exitScale: CGFloat = 1.0
 
     var body: some View {
@@ -158,24 +159,52 @@ private struct FirstLightEntranceOverlay: View {
             FajrTheme.canvas
                 .ignoresSafeArea()
 
-            // Subtle warm first-light glow blooming softly from the horizon line
+            // Subtle warm first-light glow blooming softly from the horizon
             RadialGradient(
                 colors: [
-                    FajrTheme.accent.opacity(0.28),
-                    FajrTheme.accent.opacity(0.06),
+                    FajrTheme.accent.opacity(0.32),
+                    FajrTheme.accent.opacity(0.08),
                     Color.clear
                 ],
                 center: .center,
-                startRadius: 6,
-                endRadius: 210
+                startRadius: 8,
+                endRadius: 240
             )
-            .scaleEffect(x: 1.5 * glowScale, y: 0.65 * glowScale)
+            .scaleEffect(x: 1.55 * glowScale, y: 0.72 * glowScale)
             .opacity(glowOpacity)
 
-            VStack(spacing: 18) {
-                VStack(spacing: 6) {
+            VStack(spacing: 22) {
+                // Animated mini dawn horizon solar arc drawing gently above Bismillah
+                ZStack(alignment: .bottom) {
+                    DawnRevealArcShape()
+                        .trim(from: 0, to: arcProgress)
+                        .stroke(
+                            LinearGradient(
+                                colors: [
+                                    FajrTheme.accent.opacity(0.15),
+                                    FajrTheme.accent,
+                                    FajrTheme.accent.opacity(0.45)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                        )
+                        .frame(width: 164, height: 42)
+
+                    Circle()
+                        .fill(FajrTheme.accent)
+                        .frame(width: 7, height: 7)
+                        .shadow(color: FajrTheme.accent.opacity(0.55), radius: 6)
+                        .offset(y: -38 * sin(.pi * min(1, arcProgress)))
+                        .offset(x: -82 + 164 * min(1, arcProgress))
+                        .opacity(arcProgress > 0.05 ? 1 : 0)
+                }
+                .frame(width: 164, height: 46)
+
+                VStack(spacing: 7) {
                     Text("Bismillah.")
-                        .font(.system(size: 34, weight: .regular, design: .serif))
+                        .font(.system(size: 36, weight: .regular, design: .serif))
                         .foregroundStyle(FajrTheme.textPrimary)
 
                     Text("Fajr · \(FajrDateFormatting.timeString(nextFajrTime))")
@@ -209,29 +238,46 @@ private struct FirstLightEntranceOverlay: View {
         .scaleEffect(exitScale)
         .opacity(veilOpacity)
         .task {
-            withAnimation(.easeOut(duration: 0.16)) {
+            // Phase 1: Soft veil + dawn horizon blooms smoothly (0.0s -> 1.42s)
+            withAnimation(.easeOut(duration: 0.22)) {
                 veilOpacity = 1.0
             }
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
+            withAnimation(.easeInOut(duration: 1.15).delay(0.06)) {
+                arcProgress = 1.0
+            }
+            withAnimation(.spring(response: 0.85, dampingFraction: 0.86)) {
                 horizonProgress = 1.0
-                glowScale = 1.08
+                glowScale = 1.14
                 glowOpacity = 1.0
             }
-            withAnimation(.easeOut(duration: 0.38).delay(0.08)) {
+            withAnimation(.easeOut(duration: 0.55).delay(0.18)) {
                 textOpacity = 1.0
                 textOffset = 0
             }
 
-            try? await Task.sleep(for: .milliseconds(760))
+            try? await Task.sleep(for: .milliseconds(1420))
 
-            withAnimation(.easeInOut(duration: 0.42)) {
+            // Phase 2: Gentle upward lift & fade into Today (~0.58s, ~2.0s total)
+            withAnimation(.easeInOut(duration: 0.56)) {
                 veilOpacity = 0.0
-                exitScale = 1.04
-                textOffset = -10
+                exitScale = 1.045
+                textOffset = -12
             }
 
-            try? await Task.sleep(for: .milliseconds(440))
+            try? await Task.sleep(for: .milliseconds(580))
             onFinished()
         }
+    }
+}
+
+private struct DawnRevealArcShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.maxY),
+            control: CGPoint(x: rect.midX, y: rect.minY - rect.height * 0.65)
+        )
+        return path
     }
 }
