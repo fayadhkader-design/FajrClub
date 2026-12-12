@@ -47,6 +47,22 @@ final class FocusShieldAndProTests: XCTestCase {
         XCTAssertTrue(oneWebDomain.exceedsFreeLimit)
     }
 
+    func testFocusShieldProUpgradeReasonExplainsAllAppsMultiAppAndWebDomains() {
+        let oneApp = FocusShieldSelectionSummary(applicationCount: 1, categoryCount: 0, webDomainCount: 0)
+        XCTAssertNil(oneApp.proUpgradeReason)
+
+        let allCategories = FocusShieldSelectionSummary(applicationCount: 0, categoryCount: 3, webDomainCount: 0)
+        XCTAssertTrue(allCategories.proUpgradeReason?.contains("categories or all apps") == true)
+        XCTAssertTrue(allCategories.proPaywallHeadline.contains("all apps"))
+
+        let threeApps = FocusShieldSelectionSummary(applicationCount: 3, categoryCount: 0, webDomainCount: 0)
+        XCTAssertTrue(threeApps.proUpgradeReason?.contains("3 apps") == true)
+        XCTAssertTrue(threeApps.proPaywallHeadline.contains("unlimited"))
+
+        let webOnly = FocusShieldSelectionSummary(applicationCount: 0, categoryCount: 0, webDomainCount: 1)
+        XCTAssertTrue(webOnly.proUpgradeReason?.contains("websites") == true)
+    }
+
     func testEmergencyOverrideLimitOncePerDay() {
         var config = FocusShieldConfig()
         XCTAssertTrue(config.canUseEmergencyOverride(todayISO: "2027-02-08"))
