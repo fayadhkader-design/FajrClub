@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -5,6 +6,7 @@ public struct RootTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
     @Query(sort: \DailyPrayerLog.dateISO, order: .reverse) private var logs: [DailyPrayerLog]
 
     @State private var showFirstLightTransition = false
@@ -84,6 +86,13 @@ public struct RootTabView: View {
             FocusShieldStateStore.cachedIsPro = newValue
             appState.syncFocusShield()
             Task { await appState.syncAlarms() }
+        }
+        .onChange(of: appState.storeReviewRequestToken) { _, token in
+            guard token > 0 else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                requestReview()
+            }
         }
         .onAppear {
             syncSnapshot()

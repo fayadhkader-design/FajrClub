@@ -666,6 +666,9 @@ public struct TodayView: View {
             completedPrayersToday: log.completedPrayers,
             fajrStreak: updatedStreak
         )
+        if prayer == .fajr && nextValue {
+            appState.recordPeakDelightForReview(trigger: .fajrStreakMilestone(updatedStreak))
+        }
         Task {
             await appState.refreshLiveActivityIfRunning(fajrStreak: updatedStreak)
         }
