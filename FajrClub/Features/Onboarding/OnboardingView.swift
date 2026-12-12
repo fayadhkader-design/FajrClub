@@ -618,129 +618,63 @@ public struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 6: Live Focus Shield Setup (15-Min Prayer Focus, Skippable)
+    // MARK: - Step 6: Opal-Style Prayer Focus Setup (Skippable)
 
     private var stepSixFocusShieldSetup: some View {
         let shield = appState.focusShieldService
         let summary = shield.selectionSummary
 
-        return VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 26) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Quiet distractions at prayer time.")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("Pause 1 distracting app (like TikTok, Instagram, or Discord) for 15 minutes when prayer starts. Checking off your prayer lifts it early.")
+                Text("Pause 1 distracting app for 15 minutes when prayer starts. Checking off your prayer lifts it early.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
             FocusShieldPreviewCard()
 
-            VStack(alignment: .leading, spacing: 14) {
-                // 1. Screen Time permission row
-                HStack(spacing: 12) {
-                    Image(systemName: shield.isAuthorized ? "checkmark.circle.fill" : "shield")
-                        .font(.body)
-                        .foregroundStyle(shield.isAuthorized ? FajrTheme.sage : FajrTheme.accent)
-                        .frame(width: 22)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Screen Time Access")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Text(shield.isAuthorized ? "Ready on this iPhone" : "Required to pause your chosen app")
-                            .font(.caption)
-                            .foregroundStyle(FajrTheme.textSecondary)
-                    }
-
-                    Spacer()
-
-                    if shield.isAuthorized {
-                        Text("Allowed")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(FajrTheme.sage)
-                    } else {
-                        Button("Allow") {
-                            Task {
-                                let ok = await shield.requestAuthorization()
-                                if ok {
-                                    appState.syncFocusShield()
-                                }
-                            }
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FajrTheme.accent)
-                    }
-                }
-
-                FajrHairline(leadingInset: 34)
-
-                // 2. Pick 1 Free App row
-                HStack(spacing: 12) {
-                    Image(systemName: summary.isEmpty ? "app.badge" : "checkmark.circle.fill")
-                        .font(.body)
-                        .foregroundStyle(summary.isEmpty ? FajrTheme.textSecondary : FajrTheme.sage)
-                        .frame(width: 22)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Paused App")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Text(summary.isEmpty ? "1 app included free" : "\(summary.totalCount) \(summary.totalCount == 1 ? "app" : "items") selected")
-                            .font(.caption)
-                            .foregroundStyle(summary.isEmpty ? FajrTheme.textSecondary : FajrTheme.sage)
-                    }
-
-                    Spacer()
-
-                    Button(summary.isEmpty ? "Choose App" : "Edit") {
-                        HapticEngine.light()
-                        draftShieldSelection = shield.selection
-                        showShieldPicker = true
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(shield.isAuthorized ? FajrTheme.accent : FajrTheme.textTertiary)
-                    .disabled(!shield.isAuthorized)
-                }
-
+            // Minimal progress note directly on canvas (zero redundant checklist boxes)
+            VStack(spacing: 8) {
                 if shield.isAuthorized && !summary.isEmpty {
-                    FajrHairline(leadingInset: 34)
-
-                    // 3. 15-Minute Salah Focus Window toggle
-                    Toggle(isOn: Binding(
-                        get: { shield.config.salahWindowEnabled },
-                        set: { newValue in
-                            shield.config.salahWindowEnabled = newValue
-                            if newValue {
-                                shield.config.salahWindowMinutes = 15
-                                if shield.config.shieldedPrayers.isEmpty {
-                                    shield.config.shieldedPrayers = Set(Prayer.allCases)
-                                }
-                            }
-                            appState.syncFocusShield()
-                        }
-                    )) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("15-Min Salah Focus")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(FajrTheme.textPrimary)
-                            Text("Starts at each prayer time · Customizable later")
-                                .font(.caption)
-                                .foregroundStyle(FajrTheme.textSecondary)
-                        }
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(FajrTheme.sage)
+                        Text("15-min prayer focus armed for \(summary.totalCount) \(summary.totalCount == 1 ? "app" : "items").")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.sage)
                     }
-                    .tint(FajrTheme.sage)
+                    .frame(maxWidth: .infinity)
+                } else if shield.isAuthorized {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(FajrTheme.sage)
+                        Text("Screen Time allowed. Pick 1 free app below.")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.sage)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else {
+                    Text("1 app included free · Customizable anytime in Focus Shield")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
                 }
-            }
-            .padding(16)
-            .fajrGroup()
 
-            if let shieldSetupNote {
-                Text(shieldSetupNote)
-                    .font(.footnote)
-                    .foregroundStyle(FajrTheme.sage)
-                    .padding(.horizontal, 4)
+                if let shieldSetupNote, !shield.isAuthorized || summary.isEmpty {
+                    Text(shieldSetupNote)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.accent)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
     }
@@ -1148,6 +1082,17 @@ public struct OnboardingView: View {
                         Text("Continue")
                     }
                     .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        HapticEngine.light()
+                        draftShieldSelection = shield.selection
+                        showShieldPicker = true
+                    } label: {
+                        Text("Change paused app")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    .padding(.top, 2)
                 } else if !shield.isAuthorized {
                     Button {
                         HapticEngine.light()
@@ -1158,7 +1103,7 @@ public struct OnboardingView: View {
                             }
                         }
                     } label: {
-                        Label("Allow Screen Time", systemImage: "shield")
+                        Text("Enable Prayer Focus")
                     }
                     .buttonStyle(FajrPrimaryButtonStyle())
 
@@ -1177,7 +1122,7 @@ public struct OnboardingView: View {
                         draftShieldSelection = shield.selection
                         showShieldPicker = true
                     } label: {
-                        Text("Choose 1 Free App")
+                        Text("Pick 1 Free App")
                     }
                     .buttonStyle(FajrPrimaryButtonStyle())
 
@@ -1368,73 +1313,69 @@ public struct OnboardingView: View {
     }
 }
 
-/// Compact mock screen illustrating what a paused app looks like during a 15-minute
-/// Salah Focus Window so new users understand Focus Shield at a glance before granting Screen Time.
+/// Standalone floating obsidian preview illustrating how a paused app appears
+/// during a 15-minute Salah Focus Window (zero nested card borders).
 private struct FocusShieldPreviewCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
-        let surface = Color(red: 0.098, green: 0.098, blue: 0.112)
+        let obsidian = Color(red: 0.055, green: 0.055, blue: 0.065)
         let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
         let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
         let muted = Color(red: 0.647, green: 0.631, blue: 0.604)
 
-        VStack(spacing: 12) {
+        VStack(spacing: 20) {
             HStack {
-                Text("15-Min Salah Focus Preview")
-                    .font(.caption2.weight(.medium))
+                Text("Salah Focus")
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(muted)
                 Spacer()
-                Text("Lifts on check-in")
-                    .font(.caption2.weight(.medium))
+                Text("15 min")
+                    .font(.caption.weight(.medium).monospacedDigit())
                     .foregroundStyle(copper)
             }
 
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 Image(systemName: "moon")
-                    .font(.title2.weight(.light))
+                    .font(.title.weight(.light))
                     .foregroundStyle(copper)
 
-                VStack(spacing: 3) {
+                VStack(spacing: 5) {
                     Text("Time for Salah")
-                        .font(.system(.headline, design: .serif, weight: .semibold))
+                        .font(.system(.title3, design: .serif, weight: .semibold))
                         .foregroundStyle(ink)
-                    Text("Distracting apps pause for 15 minutes at prayer time until you check in.")
-                        .font(.caption)
+                    Text("Distracting apps stay paused until you pray.")
+                        .font(.footnote)
                         .foregroundStyle(muted)
                         .multilineTextAlignment(.center)
                 }
 
-                HStack(spacing: 8) {
-                    Text("Stay Focused")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(canvas)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(copper))
-
-                    Text("Unlock in FajrClub")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(copper)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(surface))
-                }
-                .padding(.top, 2)
+                Text("Stay Focused")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(obsidian)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 9)
+                    .background(Capsule(style: .continuous).fill(copper))
+                    .padding(.top, 4)
             }
-            .padding(.vertical, 16)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(canvas)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
-            )
+            .padding(.vertical, 10)
         }
-        .padding(14)
-        .fajrGroup()
+        .padding(22)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(obsidian)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.06), lineWidth: 0.75)
+        )
+        .shadow(
+            color: colorScheme == .light ? Color.black.opacity(0.12) : .clear,
+            radius: 18,
+            x: 0,
+            y: 8
+        )
     }
 }
 
