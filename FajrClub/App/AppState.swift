@@ -11,6 +11,11 @@ public enum MainTab: Hashable, Sendable {
     case settings
 }
 
+public enum QiblaTabSection: String, CaseIterable, Hashable, Sendable {
+    case compass = "Compass"
+    case tracker = "30-Day Log"
+}
+
 /// Central @MainActor coordinator tying together local astronomy, CoreLocation/Qibla,
 /// AlarmKit Silent-Mode scheduling, ActivityKit Live Activities, FamilyControls Focus Shield,
 /// local Adhan notifications, StoreKit 2, and MSA Clubs.
@@ -36,6 +41,7 @@ public final class AppState {
     }
 
     public var selectedTab: MainTab = .today
+    public var qiblaSection: QiblaTabSection = .compass
     public var showPaywall: Bool = false
     public var paywallContextHeadline: String = "Protect every Fajr."
     public var showWakeMissionSheet: Bool = false
@@ -210,6 +216,11 @@ public final class AppState {
             fajrStreak: fajrStreak,
             fajrAlarmArmed: preferences.fajrAlarmEnabled
         )
+    }
+
+    public func openStreakHistory() {
+        qiblaSection = .tracker
+        selectedTab = .qibla
     }
 
     public func openWakeMission(mission: WakeMissionType? = nil) {
