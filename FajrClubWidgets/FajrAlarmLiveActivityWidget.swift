@@ -17,7 +17,7 @@ struct FajrAlarmLiveActivityWidget: Widget {
         ActivityConfiguration(for: AlarmAttributes<FajrAlarmMetadata>.self) { context in
             let metadata = context.attributes.metadata
             let mission = metadata?.mission ?? .morningDhikr
-            let usesMission = metadata?.kind.usesWakeMission ?? false
+            let usesMission = (metadata?.kind.usesWakeMission ?? false) && (mission != .none)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
@@ -57,7 +57,7 @@ struct FajrAlarmLiveActivityWidget: Widget {
             .activitySystemActionForegroundColor(copper)
         } dynamicIsland: { context in
             let metadata = context.attributes.metadata
-            let usesMission = metadata?.kind.usesWakeMission ?? false
+            let usesMission = (metadata?.kind.usesWakeMission ?? false) && (metadata?.mission != .none)
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {

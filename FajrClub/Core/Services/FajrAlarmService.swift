@@ -39,7 +39,7 @@ private enum AlarmKitBridge {
             return nil
         }
 
-        let usesMission = kind.usesWakeMission
+        let usesMission = kind.usesWakeMission && mission != .none
         let presentation = makePresentation(
             title: LocalizedStringResource(stringLiteral: title),
             countdownTitle: nil,
@@ -94,7 +94,7 @@ private enum AlarmKitBridge {
         failsafeEnabled: Bool,
         tone: AlarmTone
     ) async throws -> Alarm {
-        let usesMission = kind.usesWakeMission
+        let usesMission = kind.usesWakeMission && mission != .none
         let presentation = makePresentation(
             title: LocalizedStringResource(stringLiteral: title),
             countdownTitle: LocalizedStringResource(stringLiteral: countdownTitle),
