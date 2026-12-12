@@ -16,7 +16,7 @@ public struct PaywallView: View {
         ("Suhoor, Tahajjud, 5-prayer alarms, and 30s re-ring", "alarm"),
         ("Unlimited Focus Shield apps and Partner Lock", "shield"),
         ("Lock Screen Live Activities and Weekly Streak Freeze", "dock.rectangle"),
-        ("Create and join unlimited Fajr clubs", "person.2")
+        ("Join and create multiple Fajr clubs (1 free)", "person.2")
     ]
 
     public init(headline: String = "Protect every Fajr.") {
@@ -149,7 +149,7 @@ public struct PaywallView: View {
 
     private var partnerCodeSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            FajrSectionTitle("MSA Partner Code", trailing: "Optional")
+            FajrSectionTitle("MSA or Creator Code", trailing: "Optional")
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
@@ -178,7 +178,11 @@ public struct PaywallView: View {
 
                 if let partner = appState.subscriptionService.appliedAffiliate {
                     HStack {
-                        Text("\(partner.code) active · 20% donated to \(partner.partnerName)")
+                        Text(
+                            partner.partnerType == "creator"
+                                ? "\(partner.code) active · 20% supports \(partner.partnerName)"
+                                : "\(partner.code) active · 20% donated to \(partner.partnerName)"
+                        )
                             .font(.footnote)
                             .foregroundStyle(FajrTheme.sage)
                         Spacer()
