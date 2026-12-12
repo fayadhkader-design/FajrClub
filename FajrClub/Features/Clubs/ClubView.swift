@@ -5,6 +5,17 @@ import SwiftData
 import SwiftUI
 import UIKit
 
+public enum ClubAccessPolicy {
+    /// Free users can be in 1 club (either by creating or joining it). Pro unlocks 2+ clubs.
+    public static func canCreateClub(isPro: Bool, joinedClubCount: Int) -> Bool {
+        isPro || joinedClubCount == 0
+    }
+
+    public static func canJoinClub(isPro: Bool, alreadyMember: Bool, joinedClubCount: Int) -> Bool {
+        alreadyMember || isPro || joinedClubCount == 0
+    }
+}
+
 public struct ClubView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
@@ -65,8 +76,11 @@ public struct ClubView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     HapticEngine.light()
-                    if !appState.subscriptionService.isPro {
-                        appState.presentPaywall(headline: "Create private Fajr clubs for friends or your MSA.")
+                    if !ClubAccessPolicy.canCreateClub(
+                        isPro: appState.subscriptionService.isPro,
+                        joinedClubCount: appState.clubService.joinedClubs.count
+                    ) {
+                        appState.presentPaywall(headline: "Create and join multiple Fajr clubs.")
                     } else {
                         showCreateSheet = true
                     }
@@ -370,7 +384,7 @@ public struct ClubView: View {
             Text("No Clubs Yet")
                 .font(.headline)
                 .foregroundStyle(FajrTheme.textPrimary)
-            Text("Enter a 6-character invite code above, or tap + to start a private circle for friends, family, or your MSA.")
+            Text("Join or create 1 private Fajr circle for free. Enter a 6-character code above, or tap + to start one for friends, family, or your MSA.")
                 .font(.footnote)
                 .foregroundStyle(FajrTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -433,8 +447,12 @@ public struct ClubView: View {
     private func submitJoin(code: String) async {
         let normalized = ClubCodeValidator.normalize(code)
         let alreadyMember = appState.clubService.joinedClubs.contains { $0.code == normalized }
-        if !alreadyMember && !appState.subscriptionService.isPro && !appState.clubService.joinedClubs.isEmpty {
-            appState.presentPaywall(headline: "Join and lead unlimited Fajr clubs.")
+        if !ClubAccessPolicy.canJoinClub(
+            isPro: appState.subscriptionService.isPro,
+            alreadyMember: alreadyMember,
+            joinedClubCount: appState.clubService.joinedClubs.count
+        ) {
+            appState.presentPaywall(headline: "Join and create multiple Fajr clubs.")
             return
         }
         do {
