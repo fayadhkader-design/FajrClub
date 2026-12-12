@@ -6,6 +6,8 @@ public struct TodayView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \DailyPrayerLog.dateISO, order: .reverse) private var logs: [DailyPrayerLog]
 
+    @State private var showStreakShareSheet = false
+
     public init() {}
 
     private var todayISO: String {
@@ -125,6 +127,19 @@ public struct TodayView: View {
                 }
             }
         }
+        .sheet(isPresented: $showStreakShareSheet) {
+            FajrStreakShareCardSheet(
+                displayName: appState.preferences.displayName,
+                cityName: appState.todaySchedule.location.cityName,
+                hijriDate: IslamicCalendarHelper.hijriDateString(
+                    for: .now,
+                    dayOffset: appState.preferences.hijriDayOffset
+                ),
+                currentStreak: fajrStreak,
+                longestStreak: longestFajrStreak,
+                recentDays: recentSevenFajrDays
+            )
+        }
     }
 
     // MARK: - Dawn Header & Horizon Arc
@@ -222,32 +237,57 @@ public struct TodayView: View {
             return "Personal best"
         }()
 
-        return Button {
-            HapticEngine.light()
-            appState.openStreakHistory()
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: fajrStreak > 0 ? "flame.fill" : "flame")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(fajrStreak > 0 ? FajrTheme.accent : FajrTheme.textTertiary)
-                    Text(fajrStreak == 1 ? "1-Day Fajr Streak" : "\(fajrStreak)-Day Fajr Streak")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(FajrTheme.textPrimary)
-                        .lineLimit(1)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Button {
+                    HapticEngine.light()
+                    appState.openStreakHistory()
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: fajrStreak > 0 ? "flame.fill" : "flame")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(fajrStreak > 0 ? FajrTheme.accent : FajrTheme.textTertiary)
+                        Text(fajrStreak == 1 ? "1-Day Fajr Streak" : "\(fajrStreak)-Day Fajr Streak")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(FajrTheme.textPrimary)
+                            .lineLimit(1)
 
-                    Spacer()
+                        Spacer()
 
-                    HStack(spacing: 4) {
-                        Text(trailingMeta)
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(FajrTheme.textSecondary)
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(FajrTheme.textTertiary)
+                        HStack(spacing: 4) {
+                            Text(trailingMeta)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(FajrTheme.textSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(FajrTheme.textTertiary)
+                        }
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
 
+                Button {
+                    HapticEngine.light()
+                    showStreakShareSheet = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            Circle()
+                                .fill(FajrTheme.accent.opacity(0.11))
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Share Fajr streak card")
+            }
+
+            Button {
+                HapticEngine.light()
+                appState.openStreakHistory()
+            } label: {
                 HStack(spacing: 0) {
                     ForEach(days) { day in
                         VStack(spacing: 4) {
@@ -284,14 +324,14 @@ public struct TodayView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 13)
-            .contentShape(Rectangle())
-            .fajrGroup()
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(fajrStreak) day Fajr streak. Open 30-day log.")
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .fajrGroup()
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Ramadan Progress Strip
@@ -687,5 +727,163 @@ public struct TodayView: View {
         log.surahKahfCompleted.toggle()
         log.updatedAt = .now
         try? modelContext.save()
+    }
+}
+
+// MARK: - Shareable Personal Fajr Streak Proof Card
+
+private struct FajrStreakShareCardSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let displayName: String
+    let cityName: String
+    let hijriDate: String
+    let currentStreak: Int
+    let longestStreak: Int
+    let recentDays: [RecentFajrDay]
+
+    @State private var hideName = true
+
+    private var cardView: some View {
+        let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
+        let surface = Color(red: 0.098, green: 0.098, blue: 0.112)
+        let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+        let sage = Color(red: 0.345, green: 0.659, blue: 0.510)
+        let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+        let secondary = Color(red: 0.647, green: 0.631, blue: 0.604)
+
+        return VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                Text("FajrClub")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(copper)
+                Spacer()
+                Text(hijriDate)
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+            }
+
+            VStack(spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: currentStreak > 0 ? "flame.fill" : "sunrise")
+                        .font(.title2)
+                        .foregroundStyle(copper)
+                    Text("\(currentStreak)")
+                        .font(.system(size: 56, weight: .light, design: .default).monospacedDigit())
+                        .foregroundStyle(ink)
+                }
+
+                Text(currentStreak == 1 ? "Day Awake for Fajr" : "Days Awake for Fajr")
+                    .font(.system(.title3, design: .serif, weight: .semibold))
+                    .foregroundStyle(ink)
+
+                Text(
+                    hideName || displayName.isEmpty
+                        ? cityName
+                        : "\(displayName) · \(cityName)"
+                )
+                .font(.footnote)
+                .foregroundStyle(secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+
+            // 7-Day Dawn Proof Row
+            HStack(spacing: 0) {
+                ForEach(recentDays) { day in
+                    VStack(spacing: 5) {
+                        ZStack {
+                            Circle()
+                                .fill(day.isCompleted ? sage : surface)
+                                .frame(width: 28, height: 28)
+                            if day.isToday && !day.isCompleted {
+                                Circle()
+                                    .stroke(copper, lineWidth: 1.5)
+                                    .frame(width: 28, height: 28)
+                            }
+                            if day.isCompleted {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        Text(day.weekdayInitial)
+                            .font(.caption2.weight(day.isToday ? .semibold : .regular))
+                            .foregroundStyle(day.isToday ? copper : secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+
+            Rectangle()
+                .fill(Color.white.opacity(0.10))
+                .frame(height: 0.5)
+
+            HStack {
+                Text(longestStreak > 0 ? "Personal best · \(longestStreak)d" : "Every dawn is a fresh start.")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(secondary)
+                Spacer()
+                Text("fajrclub.app")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(copper)
+            }
+        }
+        .padding(24)
+        .frame(width: 340)
+        .background(canvas)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
+        )
+    }
+
+    @MainActor
+    private var renderedImage: UIImage {
+        let renderer = ImageRenderer(content: cardView)
+        renderer.scale = 3.0
+        return renderer.uiImage ?? UIImage()
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                cardView
+                    .padding(.top, 8)
+
+                Toggle(isOn: $hideName) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hide My Name")
+                            .font(.body)
+                        Text("Share anonymously to keep worship private")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                }
+                .tint(FajrTheme.accent)
+                .padding(16)
+                .fajrGroup()
+
+                ShareLink(
+                    item: Image(uiImage: renderedImage),
+                    preview: SharePreview("FajrClub Streak", image: Image(uiImage: renderedImage))
+                ) {
+                    Label("Share Streak Card", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(FajrPrimaryButtonStyle())
+
+                Spacer()
+            }
+            .padding(20)
+            .background(FajrDawnCanvas())
+            .navigationTitle("Share Streak")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
