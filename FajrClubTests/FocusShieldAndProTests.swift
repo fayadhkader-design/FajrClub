@@ -136,6 +136,7 @@ final class FocusShieldAndProTests: XCTestCase {
     func testBarcodeMissionAndCustomTonesMetadata() {
         XCTAssertTrue(WakeMissionType.barcodeScan.isPro)
         XCTAssertFalse(WakeMissionType.tapAwake.isPro)
+        XCTAssertFalse(WakeMissionType.none.isPro)
         XCTAssertNil(AlarmTone.systemDefault.bundledResourceName)
         XCTAssertEqual(AlarmTone.dawnHorizon.bundledResourceName, "dawn_horizon.caf")
         XCTAssertEqual(AlarmTone.fajrBell.bundledResourceName, "fajr_bell.caf")
