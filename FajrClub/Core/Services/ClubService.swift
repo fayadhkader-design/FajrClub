@@ -78,6 +78,7 @@ public enum ClubServiceError: LocalizedError, Sendable {
     case invalidCode
     case clubNotFound(String)
     case invalidClubName
+    case operationInProgress
     case networkFailure(String)
     case missingSupabaseConfig
 
@@ -89,6 +90,8 @@ public enum ClubServiceError: LocalizedError, Sendable {
             "No club found with code \(code). Try DEMO27 or UNCMSA, or create your own."
         case .invalidClubName:
             "Club name must be at least 2 characters."
+        case .operationInProgress:
+            "Please wait a moment while your request completes."
         case .networkFailure(let detail):
             "Could not sync with Supabase: \(detail)"
         case .missingSupabaseConfig:
@@ -388,6 +391,8 @@ public final class FajrClubService: ClubServicing {
     private let currentUserIDKey = "fajrclub.localUserID.v1"
     private let supabaseClient: SupabaseRESTClient?
     private var localDirectory: [String: FajrClubGroup] = [:]
+    private var isCreatingClubInFlight = false
+    private var isJoiningClubInFlight = false
 
     public var backendLabel: String {
         supabaseClient != nil ? "Synced" : "Offline"
@@ -430,6 +435,12 @@ public final class FajrClubService: ClubServicing {
     }
 
     public func joinClub(code: String, displayName: String) async throws -> FajrClubGroup {
+        guard !isJoiningClubInFlight else {
+            throw ClubServiceError.operationInProgress
+        }
+        isJoiningClubInFlight = true
+        defer { isJoiningClubInFlight = false }
+
         lastError = nil
         let normalized = ClubCodeValidator.normalize(code)
         guard ClubCodeValidator.isValidJoinCode(normalized) else {
@@ -480,6 +491,12 @@ public final class FajrClubService: ClubServicing {
     }
 
     public func createClub(name: String, campusOrMasjid: String, displayName: String) async throws -> FajrClubGroup {
+        guard !isCreatingClubInFlight else {
+            throw ClubServiceError.operationInProgress
+        }
+        isCreatingClubInFlight = true
+        defer { isCreatingClubInFlight = false }
+
         lastError = nil
         let cleanClubName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cleanClubName.count >= 2 else {
@@ -500,13 +517,36 @@ public final class FajrClubService: ClubServicing {
                     "p_display_name": memberName
                 ]
             )
-            struct CreatedResponse: Decodable { let code: String }
+            struct CreatedResponse: Decodable {
+                let id: UUID?
+                let code: String
+            }
             let created = try JSONDecoder().decode(CreatedResponse.self, from: data)
+            let normalizedCreatedCode = ClubCodeValidator.normalize(created.code)
             let updated = try await supabaseClient.fetchJoinedClubs()
             joinedClubs = updated
-            if let match = updated.first(where: { $0.code == created.code }) {
+            if let match = updated.first(where: { ClubCodeValidator.normalize($0.code) == normalizedCreatedCode }) {
                 return match
             }
+            // Never fall through and fabricate a second duplicate local club when Supabase already created one.
+            let synthesized = FajrClubGroup(
+                id: created.id ?? UUID(),
+                code: normalizedCreatedCode,
+                name: cleanClubName,
+                campusOrMasjid: cleanCampus,
+                members: [
+                    ClubMember(
+                        userID: localUserID,
+                        displayName: memberName,
+                        currentStreak: 0,
+                        longestStreak: 0,
+                        lastFajrDateISO: nil,
+                        isCurrentUser: true
+                    )
+                ]
+            )
+            joinedClubs.insert(synthesized, at: 0)
+            return synthesized
         }
 
         let code = ClubCodeValidator.generateRandomCode()
