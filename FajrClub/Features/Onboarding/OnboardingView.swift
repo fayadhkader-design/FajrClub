@@ -2,8 +2,11 @@ import SwiftUI
 
 public struct OnboardingView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var isNameFocused: Bool
 
     @State private var currentStep = 0
+    @State private var isMovingForward = true
     @State private var displayName = ""
     @State private var sleeperProfile: FajrSleeperProfile = .snoozer
     @State private var mainObstacle: FajrMainObstacle = .silentMode
@@ -13,10 +16,24 @@ public struct OnboardingView: View {
     @State private var showPartnerCodeField = false
     @State private var msaCodeInput = ""
     @State private var codeStatusText: String?
+    @State private var contactInviteStatus: String?
+    @State private var contactInvitePresenter = ContactInvitePresenter()
 
     private let totalSteps = 5
 
     public init() {}
+
+    private var stepTransition: AnyTransition {
+        if reduceMotion {
+            return .opacity
+        }
+        let insertionEdge: Edge = isMovingForward ? .trailing : .leading
+        let removalEdge: Edge = isMovingForward ? .leading : .trailing
+        return .asymmetric(
+            insertion: .move(edge: insertionEdge).combined(with: .opacity),
+            removal: .move(edge: removalEdge).combined(with: .opacity)
+        )
+    }
 
     public var body: some View {
         ZStack {
@@ -27,18 +44,26 @@ public struct OnboardingView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
 
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        switch currentStep {
-                        case 0: stepOneWelcome
-                        case 1: stepTwoSleeperProfile
-                        case 2: stepThreeObstacle
-                        case 3: stepFourSetup
-                        default: stepFivePlanSummary
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        Color.clear
+                            .frame(height: 0)
+                            .id("onboardingTop")
+
+                        ZStack {
+                            stepContent(for: currentStep)
+                                .id(currentStep)
+                                .transition(stepTransition)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 24)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .onChange(of: currentStep) { _, _ in
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            proxy.scrollTo("onboardingTop", anchor: .top)
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 24)
                 }
 
                 VStack(spacing: 0) {
@@ -53,6 +78,14 @@ public struct OnboardingView: View {
         }
         .onAppear {
             displayName = appState.preferences.displayName
+        }
+        .onChange(of: appState.locationService.activeLocation) { _, newLocation in
+            if !didManuallyChooseMethod {
+                appState.preferences.calculationMethod = CalculationMethod.recommended(
+                    forLatitude: newLocation.latitude,
+                    longitude: newLocation.longitude
+                )
+            }
         }
         .sheet(isPresented: $showCitySearchSheet) {
             CitySearchSheet { selected in
@@ -74,25 +107,60 @@ public struct OnboardingView: View {
         }
     }
 
+    @ViewBuilder
+    private func stepContent(for step: Int) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            switch step {
+            case 0: stepOneWelcome
+            case 1: stepTwoSleeperProfile
+            case 2: stepThreeObstacle
+            case 3: stepFourSetup
+            default: stepFivePlanSummary
+            }
+        }
+    }
+
     // MARK: - Progress Bar
 
     private var progressHeader: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             HStack {
-                Text("FajrClub")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(FajrTheme.textPrimary)
+                if currentStep > 0 {
+                    Button {
+                        HapticEngine.light()
+                        goBack()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left")
+                                .font(.footnote.weight(.semibold))
+                            Text("Back")
+                                .font(.subheadline)
+                        }
+                        .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity)
+                } else {
+                    Text("FajrClub")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                        .transition(.opacity)
+                }
+
                 Spacer()
+
                 Text("\(currentStep + 1) of \(totalSteps)")
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .animation(.easeOut(duration: 0.2), value: currentStep > 0)
 
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 ForEach(0..<totalSteps, id: \.self) { index in
                     Capsule()
                         .fill(index <= currentStep ? FajrTheme.accent : FajrTheme.surfaceElevated)
-                        .frame(height: 3)
+                        .frame(height: 3.5)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: currentStep)
                 }
             }
         }
@@ -118,6 +186,12 @@ public struct OnboardingView: View {
 
                 TextField("Used only if you join a club", text: $displayName)
                     .textInputAutocapitalization(.words)
+                    .submitLabel(.continue)
+                    .focused($isNameFocused)
+                    .onSubmit {
+                        HapticEngine.light()
+                        advanceStep()
+                    }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                     .fajrGroup()
@@ -145,15 +219,18 @@ public struct OnboardingView: View {
                     let selected = sleeperProfile == profile
                     Button {
                         HapticEngine.selection()
-                        sleeperProfile = profile
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                            sleeperProfile = profile
+                        }
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                 .font(.title3.weight(.light))
                                 .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textTertiary)
+                                .scaleEffect(selected ? 1.05 : 1.0)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(profile.title)
-                                    .font(.body.weight(.medium))
+                                    .font(.body.weight(selected ? .semibold : .medium))
                                     .foregroundStyle(FajrTheme.textPrimary)
                                 Text(profile.subtitle)
                                     .font(.footnote)
@@ -163,6 +240,7 @@ public struct OnboardingView: View {
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 15)
+                        .background(selected ? FajrTheme.accent.opacity(0.08) : Color.clear)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -195,15 +273,18 @@ public struct OnboardingView: View {
                     let selected = mainObstacle == obstacle
                     Button {
                         HapticEngine.selection()
-                        mainObstacle = obstacle
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                            mainObstacle = obstacle
+                        }
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                 .font(.title3.weight(.light))
                                 .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textTertiary)
+                                .scaleEffect(selected ? 1.05 : 1.0)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(obstacle.title)
-                                    .font(.body.weight(.medium))
+                                    .font(.body.weight(selected ? .semibold : .medium))
                                     .foregroundStyle(FajrTheme.textPrimary)
                                 Text(obstacle.subtitle)
                                     .font(.footnote)
@@ -213,6 +294,7 @@ public struct OnboardingView: View {
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 15)
+                        .background(selected ? FajrTheme.accent.opacity(0.08) : Color.clear)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -247,9 +329,15 @@ public struct OnboardingView: View {
                         .font(.headline)
                         .foregroundStyle(FajrTheme.textPrimary)
                     Spacer()
-                    Text(appState.locationService.activeLocation.cityName)
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                    if appState.locationService.isLocating {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(FajrTheme.accent)
+                    } else {
+                        Text(appState.locationService.activeLocation.cityName)
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
                 }
 
                 HStack(spacing: 10) {
@@ -423,6 +511,39 @@ public struct OnboardingView: View {
             }
             .buttonStyle(FajrSecondaryButtonStyle())
 
+            // Invite friends directly from Contacts if waking up with accountability matters
+            if mainObstacle == .wakingAlone {
+                VStack(spacing: 8) {
+                    Button {
+                        HapticEngine.light()
+                        let body = ClubInviteMessageBuilder.generalAppInvite(senderName: displayName)
+                        contactInvitePresenter.startInvite(messageBody: body) { outcome in
+                            switch outcome {
+                            case .sent(let count):
+                                contactInviteStatus = "Invite sent to \(count) \(count == 1 ? "friend" : "friends")."
+                                HapticEngine.success()
+                            case .copiedFallback(let count):
+                                contactInviteStatus = "Invite copied for \(count) \(count == 1 ? "friend" : "friends")."
+                                HapticEngine.light()
+                            case .failed(let reason):
+                                contactInviteStatus = reason
+                            case .cancelled:
+                                break
+                            }
+                        }
+                    } label: {
+                        Label("Invite Friends from Contacts", systemImage: "person.crop.circle.badge.plus")
+                    }
+                    .buttonStyle(FajrSecondaryButtonStyle())
+
+                    if let contactInviteStatus {
+                        Text(contactInviteStatus)
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.sage)
+                    }
+                }
+            }
+
             // Discreet optional partner code disclosure
             if showPartnerCodeField {
                 VStack(alignment: .leading, spacing: 10) {
@@ -555,7 +676,7 @@ public struct OnboardingView: View {
                     HapticEngine.light()
                     advanceStep()
                 } label: {
-                    Text("Continue")
+                    Text(currentStep == 0 && displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Get Started" : "Continue")
                 }
                 .buttonStyle(FajrPrimaryButtonStyle())
             } else {
@@ -575,20 +696,20 @@ public struct OnboardingView: View {
                 }
                 .padding(.top, 2)
             }
+        }
+    }
 
-            if currentStep > 0 {
-                Button("Back") {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        currentStep -= 1
-                    }
-                }
-                .font(.footnote)
-                .foregroundStyle(FajrTheme.textSecondary)
-            }
+    private func goBack() {
+        guard currentStep > 0 else { return }
+        isNameFocused = false
+        isMovingForward = false
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.88)) {
+            currentStep -= 1
         }
     }
 
     private func advanceStep() {
+        isNameFocused = false
         if currentStep == 0 {
             let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
@@ -605,7 +726,8 @@ public struct OnboardingView: View {
                 isPro: appState.subscriptionService.isPro
             )
         }
-        withAnimation(.easeOut(duration: 0.22)) {
+        isMovingForward = true
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.88)) {
             currentStep += 1
         }
     }
