@@ -408,41 +408,58 @@ public struct OnboardingView: View {
     // MARK: - Step 4: Location (Auto-Detects Regional Calculation Method)
 
     private var stepFourLocation: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your Prayer Times")
+                Text("Your prayer times.")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("Location stays on your iPhone and automatically selects the right calculation method for your region.")
+                Text("Calculated offline on your iPhone using the standard method for your region.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Label("Location", systemImage: "location")
-                        .font(.headline)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Spacer()
+            // Calm hero preview floating cleanly on the canvas
+            VStack(spacing: 12) {
+                Text("Tomorrow's Fajr")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(FajrTheme.textSecondary)
+
+                Text(FajrDateFormatting.timeString(appState.tomorrowSchedule.fajr))
+                    .font(.system(size: 52, weight: .light, design: .default).monospacedDigit())
+                    .foregroundStyle(FajrTheme.textPrimary)
+                    .contentTransition(.numericText())
+
+                HStack(spacing: 8) {
+                    Text("Sunrise \(FajrDateFormatting.timeString(appState.tomorrowSchedule.sunrise))")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(FajrTheme.textTertiary)
+                    Text("·")
+                        .foregroundStyle(FajrTheme.textTertiary)
                     if appState.locationService.isLocating {
                         ProgressView()
-                            .controlSize(.small)
+                            .controlSize(.mini)
                             .tint(FajrTheme.accent)
                     } else {
                         Text(appState.locationService.activeLocation.cityName)
-                            .font(.footnote)
-                            .foregroundStyle(FajrTheme.textSecondary)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.accent)
                     }
                 }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
 
+            VStack(spacing: 12) {
                 HStack(spacing: 10) {
                     Button {
                         HapticEngine.light()
                         appState.preferences.manualLocation = nil
                         appState.locationService.requestLocationPermissionAndFix()
                     } label: {
-                        Text("Use GPS")
+                        Label("Use My Location", systemImage: "location.fill")
+                            .font(.subheadline.weight(.medium))
                     }
                     .buttonStyle(FajrSecondaryButtonStyle())
 
@@ -450,54 +467,28 @@ public struct OnboardingView: View {
                         HapticEngine.light()
                         showCitySearchSheet = true
                     } label: {
-                        Text("Choose City")
+                        Label("Choose City", systemImage: "magnifyingglass")
+                            .font(.subheadline.weight(.medium))
                     }
                     .buttonStyle(FajrSecondaryButtonStyle())
                 }
 
-                FajrHairline()
-
-                HStack {
-                    Text("\(appState.preferences.calculationMethod.shortName) · \(appState.preferences.asrMadhhab.shortName)")
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
-                    Spacer()
-                    Button("Change") {
-                        showMethodSheet = true
+                Button {
+                    HapticEngine.light()
+                    showMethodSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("\(appState.preferences.calculationMethod.shortName) · \(appState.preferences.asrMadhhab.shortName)")
+                            .foregroundStyle(FajrTheme.textTertiary)
+                        Text("Change")
+                            .fontWeight(.medium)
+                            .foregroundStyle(FajrTheme.accent)
                     }
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(FajrTheme.accent)
+                    .font(.footnote)
                 }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
             }
-            .padding(16)
-            .fajrGroup()
-
-            // Live tomorrow Fajr + Sunrise preview for instant reassurance
-            HStack(spacing: 0) {
-                VStack(spacing: 3) {
-                    Text("Tomorrow's Fajr")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
-                    Text(FajrDateFormatting.timeString(appState.tomorrowSchedule.fajr))
-                        .font(FajrType.metricValue)
-                        .foregroundStyle(FajrTheme.accent)
-                }
-                .frame(maxWidth: .infinity)
-
-                Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 32)
-
-                VStack(spacing: 3) {
-                    Text("Sunrise")
-                        .font(.caption)
-                        .foregroundStyle(FajrTheme.textSecondary)
-                    Text(FajrDateFormatting.timeString(appState.tomorrowSchedule.sunrise))
-                        .font(FajrType.metricValue)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .padding(.vertical, 14)
-            .fajrGroup()
         }
     }
 
