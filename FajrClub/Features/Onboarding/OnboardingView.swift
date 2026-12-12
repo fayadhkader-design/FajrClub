@@ -93,6 +93,15 @@ public struct OnboardingView: View {
             displayName = appState.preferences.displayName
             appState.focusShieldService.refreshState()
             draftShieldSelection = appState.focusShieldService.selection
+            #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if let idx = args.firstIndex(of: "-onboardingStep"),
+               idx + 1 < args.count,
+               let step = Int(args[idx + 1]),
+               (0..<totalSteps).contains(step) {
+                currentStep = step
+            }
+            #endif
         }
         .onChange(of: appState.locationService.activeLocation) { _, newLocation in
             if !didManuallyChooseMethod {
