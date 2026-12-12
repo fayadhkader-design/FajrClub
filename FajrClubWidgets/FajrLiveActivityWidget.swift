@@ -139,7 +139,7 @@ struct FajrLiveActivityWidget: Widget {
                 Image(systemName: "sunrise")
                     .foregroundStyle(copper)
             }
-            .widgetURL(AppConstants.DeepLink.alarmTabURL)
+            .widgetURL(AppConstants.DeepLink.todayTabURL)
             .keylineTint(copper)
         }
     }

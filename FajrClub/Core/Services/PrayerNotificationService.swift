@@ -105,7 +105,7 @@ public final class PrayerNotificationService: NSObject {
                             body: "Time for \(prayer.displayName) in \(location.cityName).",
                             fireDate: fireDate,
                             sound: alertSound,
-                            deepLink: AppConstants.DeepLink.alarmTabURL
+                            deepLink: prayer == .fajr ? AppConstants.DeepLink.alarmTabURL : AppConstants.DeepLink.todayTabURL
                         ) {
                             count += 1
                         }
@@ -121,7 +121,7 @@ public final class PrayerNotificationService: NSObject {
                                 body: "\(prayer.displayName) starts at \(FajrDateFormatting.timeString(fireDate)).",
                                 fireDate: leadDate,
                                 sound: alertSound,
-                                deepLink: AppConstants.DeepLink.alarmTabURL
+                                deepLink: prayer == .fajr ? AppConstants.DeepLink.alarmTabURL : AppConstants.DeepLink.todayTabURL
                             ) {
                                 count += 1
                             }
@@ -187,7 +187,7 @@ public final class PrayerNotificationService: NSObject {
                         body: "A gentle reminder to read Surah Al-Kahf today.",
                         fireDate: fireDate,
                         sound: alertSound,
-                        deepLink: AppConstants.DeepLink.alarmTabURL
+                        deepLink: AppConstants.DeepLink.todayTabURL
                     ) {
                         count += 1
                     }
@@ -209,7 +209,7 @@ public final class PrayerNotificationService: NSObject {
                         body: "Tomorrow is \(fastReason). Make your intention tonight.",
                         fireDate: fireDate,
                         sound: alertSound,
-                        deepLink: AppConstants.DeepLink.alarmTabURL
+                        deepLink: AppConstants.DeepLink.todayTabURL
                     ) {
                         count += 1
                     }

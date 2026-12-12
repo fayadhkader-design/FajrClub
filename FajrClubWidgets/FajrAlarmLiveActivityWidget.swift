@@ -17,45 +17,51 @@ struct FajrAlarmLiveActivityWidget: Widget {
         ActivityConfiguration(for: AlarmAttributes<FajrAlarmMetadata>.self) { context in
             let metadata = context.attributes.metadata
             let mission = metadata?.mission ?? .morningDhikr
+            let usesMission = metadata?.kind.usesWakeMission ?? false
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: "alarm")
                         .foregroundStyle(copper)
-                    Text(metadata?.label ?? "Fajr Alarm")
+                    Text(metadata?.label ?? "Prayer Alarm")
                         .font(.system(.headline, design: .serif, weight: .semibold))
                         .foregroundStyle(ink)
                     Spacer()
                     alarmModeLabel(context.state.mode)
                 }
 
-                HStack {
-                    Text(mission.displayName)
-                        .font(.caption)
-                        .foregroundStyle(secondaryInk)
-                    Spacer()
-                    Button(intent: StartWakeMissionIntent(
-                        alarmID: context.state.alarmID.uuidString,
-                        mission: mission
-                    )) {
-                        Text("Open Mission")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(canvas)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(copper)
-                            .clipShape(Capsule())
+                if usesMission {
+                    HStack {
+                        Text(mission.displayName)
+                            .font(.caption)
+                            .foregroundStyle(secondaryInk)
+                        Spacer()
+                        Button(intent: StartWakeMissionIntent(
+                            alarmID: context.state.alarmID.uuidString,
+                            mission: mission
+                        )) {
+                            Text("Open Mission")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(canvas)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(copper)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(16)
             .activityBackgroundTint(canvas)
             .activitySystemActionForegroundColor(copper)
         } dynamicIsland: { context in
-            DynamicIsland {
+            let metadata = context.attributes.metadata
+            let usesMission = metadata?.kind.usesWakeMission ?? false
+
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.attributes.metadata?.label ?? "Fajr", systemImage: "alarm")
+                    Label(metadata?.label ?? "Prayer", systemImage: "alarm")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(copper)
                 }
@@ -63,20 +69,22 @@ struct FajrAlarmLiveActivityWidget: Widget {
                     alarmModeLabel(context.state.mode)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    let mission = context.attributes.metadata?.mission ?? .morningDhikr
-                    Button(intent: StartWakeMissionIntent(
-                        alarmID: context.state.alarmID.uuidString,
-                        mission: mission
-                    )) {
-                        Text("Open \(mission.displayName)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(canvas)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(copper)
-                            .clipShape(Capsule())
+                    if usesMission {
+                        let mission = metadata?.mission ?? .morningDhikr
+                        Button(intent: StartWakeMissionIntent(
+                            alarmID: context.state.alarmID.uuidString,
+                            mission: mission
+                        )) {
+                            Text("Open \(mission.displayName)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(canvas)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(copper)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             } compactLeading: {
                 Image(systemName: "alarm")
@@ -107,7 +115,7 @@ struct FajrAlarmLiveActivityWidget: Widget {
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(secondaryInk)
         @unknown default:
-            Text("Fajr")
+            Text("Alarm")
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(copper)
         }
