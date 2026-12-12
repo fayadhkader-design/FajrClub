@@ -1,3 +1,6 @@
+import Contacts
+@preconcurrency import ContactsUI
+@preconcurrency import MessageUI
 import SwiftData
 import SwiftUI
 import UIKit
@@ -16,6 +19,8 @@ public struct ClubView: View {
     @State private var copiedCode: String?
     @State private var clubPendingLeave: FajrClubGroup?
     @State private var clubForShareCard: FajrClubGroup?
+    @State private var recentlyCreatedClub: FajrClubGroup?
+    @State private var contactInvitePresenter = ContactInvitePresenter()
 
     public init() {}
 
@@ -138,9 +143,19 @@ public struct ClubView: View {
                 }
 
                 if let feedbackMessage {
-                    Text(feedbackMessage)
-                        .font(.footnote)
-                        .foregroundStyle(feedbackIsError ? FajrTheme.destructive : FajrTheme.sage)
+                    HStack(spacing: 10) {
+                        Text(feedbackMessage)
+                            .font(.footnote)
+                            .foregroundStyle(feedbackIsError ? FajrTheme.destructive : FajrTheme.sage)
+                        Spacer()
+                        if let created = recentlyCreatedClub, !feedbackIsError {
+                            Button("Invite Contacts") {
+                                inviteContacts(to: created)
+                            }
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(FajrTheme.accent)
+                        }
+                    }
                 }
             }
             .padding(14)
@@ -189,12 +204,17 @@ public struct ClubView: View {
 
                     Menu {
                         Button {
+                            inviteContacts(to: club)
+                        } label: {
+                            Label("Invite from Contacts", systemImage: "person.crop.circle.badge.plus")
+                        }
+                        Button {
                             copyClubCode(club.code)
                         } label: {
                             Label("Copy Code (\(club.code))", systemImage: "doc.on.doc")
                         }
                         ShareLink(
-                            item: "Join my FajrClub circle (\(club.name)) with code \(club.code). \(AppConstants.Legal.websiteURL.absoluteString)"
+                            item: ClubInviteMessageBuilder.clubInvite(clubName: club.name, code: club.code)
                         ) {
                             Label("Share Invite", systemImage: "square.and.arrow.up")
                         }
@@ -266,6 +286,22 @@ public struct ClubView: View {
                     )
                 )
                 .disabled(currentUserCheckedIn)
+
+                Button {
+                    HapticEngine.light()
+                    inviteContacts(to: club)
+                } label: {
+                    Image(systemName: "person.badge.plus")
+                        .font(.body)
+                        .foregroundStyle(FajrTheme.accent)
+                        .frame(width: 48, height: 48)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(FajrTheme.surfaceElevated)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Invite contacts to \(club.name)")
 
                 Button {
                     HapticEngine.light()
@@ -432,6 +468,7 @@ public struct ClubView: View {
             newClubName = ""
             newClubCampus = ""
             showCreateSheet = false
+            recentlyCreatedClub = created
             feedbackIsError = false
             feedbackMessage = "Created \(created.name) (\(created.code))."
             HapticEngine.success()
@@ -480,11 +517,36 @@ public struct ClubView: View {
             try await appState.clubService.leaveClub(clubID: club.id)
             feedbackIsError = false
             feedbackMessage = "Left \(club.name)."
+            if recentlyCreatedClub?.id == club.id {
+                recentlyCreatedClub = nil
+            }
             HapticEngine.light()
         } catch {
             feedbackIsError = true
             feedbackMessage = error.localizedDescription
             HapticEngine.warning()
+        }
+    }
+
+    private func inviteContacts(to club: FajrClubGroup) {
+        let message = ClubInviteMessageBuilder.clubInvite(clubName: club.name, code: club.code)
+        contactInvitePresenter.startInvite(messageBody: message) { outcome in
+            switch outcome {
+            case .sent(let count):
+                feedbackIsError = false
+                feedbackMessage = "Sent \(club.name) invite to \(count) \(count == 1 ? "contact" : "contacts")."
+                HapticEngine.success()
+            case .copiedFallback(let count):
+                feedbackIsError = false
+                feedbackMessage = "Invite copied for \(count) \(count == 1 ? "contact" : "contacts"). Paste in Messages to send."
+                HapticEngine.light()
+            case .failed(let reason):
+                feedbackIsError = true
+                feedbackMessage = reason
+                HapticEngine.warning()
+            case .cancelled:
+                break
+            }
         }
     }
 }
@@ -495,6 +557,9 @@ private struct ClubShareCardSheet: View {
     let club: FajrClubGroup
     let todayISO: String
     let hijriDate: String
+
+    @State private var contactInvitePresenter = ContactInvitePresenter()
+    @State private var inviteNote: String?
 
     private var awakeCount: Int {
         club.awakeCount(todayISO: todayISO)
@@ -603,12 +668,43 @@ private struct ClubShareCardSheet: View {
                 }
                 .buttonStyle(FajrPrimaryButtonStyle())
 
-                ShareLink(
-                    item: "Join \(club.name) on FajrClub with code \(club.code). \(AppConstants.Legal.websiteURL.absoluteString)"
-                ) {
-                    Text("Share Text Invite")
+                Button {
+                    HapticEngine.light()
+                    let body = ClubInviteMessageBuilder.clubInvite(clubName: club.name, code: club.code)
+                    contactInvitePresenter.startInvite(messageBody: body) { outcome in
+                        switch outcome {
+                        case .sent(let count):
+                            inviteNote = "Invite sent to \(count) \(count == 1 ? "contact" : "contacts")."
+                            HapticEngine.success()
+                        case .copiedFallback(let count):
+                            inviteNote = "Invite copied for \(count) \(count == 1 ? "contact" : "contacts"). Paste in Messages."
+                            HapticEngine.light()
+                        case .failed(let reason):
+                            inviteNote = reason
+                        case .cancelled:
+                            break
+                        }
+                    }
+                } label: {
+                    Label("Invite from Contacts", systemImage: "person.crop.circle.badge.plus")
                 }
                 .buttonStyle(FajrSecondaryButtonStyle())
+
+                ShareLink(
+                    item: ClubInviteMessageBuilder.clubInvite(clubName: club.name, code: club.code)
+                ) {
+                    Text("Share Text Invite")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                .padding(.top, 2)
+
+                if let inviteNote {
+                    Text(inviteNote)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.sage)
+                        .multilineTextAlignment(.center)
+                }
 
                 Spacer()
             }
@@ -628,5 +724,175 @@ private struct ClubShareCardSheet: View {
         let parts = name.split(separator: " ").prefix(2)
         let chars = parts.compactMap { $0.first }.map { String($0).uppercased() }
         return chars.isEmpty ? "?" : chars.joined()
+    }
+}
+
+// MARK: - Privacy-Safe Native Contact Picker + Messages Invite Flow
+
+public enum ClubInviteMessageBuilder {
+    public static func clubInvite(clubName: String, code: String) -> String {
+        let cleanName = clubName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanCode = ClubCodeValidator.normalize(code)
+        let display = cleanName.isEmpty ? "my FajrClub circle" : "\(cleanName) on FajrClub"
+        return "Join \(display) so we can keep each other awake for Fajr. Use invite code \(cleanCode): \(AppConstants.Legal.websiteURL.absoluteString)"
+    }
+
+    public static func generalAppInvite(senderName: String = "") -> String {
+        let clean = senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.isEmpty {
+            return "Wake up for Fajr with me on FajrClub. Download here: \(AppConstants.Legal.websiteURL.absoluteString)"
+        }
+        return "Join \(clean) on FajrClub so we can stay consistent with Fajr: \(AppConstants.Legal.websiteURL.absoluteString)"
+    }
+
+    /// Extracts deduplicated, trimmed phone numbers from selected system contacts.
+    public static func extractPhoneNumbers(from rawStrings: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for raw in rawStrings {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let digitsKey = trimmed.filter { $0.isNumber || $0 == "+" }
+            guard !digitsKey.isEmpty, !seen.contains(digitsKey) else { continue }
+            seen.insert(digitsKey)
+            result.append(trimmed)
+        }
+        return result
+    }
+}
+
+public enum ContactInviteOutcome: Sendable {
+    case sent(Int)
+    case copiedFallback(Int)
+    case failed(String)
+    case cancelled
+}
+
+/// Presents Apple's out-of-process `CNContactPickerViewController` (zero Contacts permission
+/// required — only tapped contacts are returned) and immediately forwards selected recipients
+/// into a pre-filled `MFMessageComposeViewController` sheet.
+@MainActor
+public final class ContactInvitePresenter: NSObject, CNContactPickerDelegate, MFMessageComposeViewControllerDelegate {
+    private var pendingMessageBody: String = ""
+    private var pendingRecipientCount: Int = 0
+    private var onComplete: ((ContactInviteOutcome) -> Void)?
+
+    public func startInvite(
+        messageBody: String,
+        completion: @escaping (ContactInviteOutcome) -> Void
+    ) {
+        guard let host = Self.topViewController() else {
+            completion(.failed("Unable to open Contacts right now."))
+            return
+        }
+
+        pendingMessageBody = messageBody
+        pendingRecipientCount = 0
+        onComplete = completion
+
+        let picker = CNContactPickerViewController()
+        picker.delegate = self
+        picker.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")
+        picker.displayedPropertyKeys = [
+            CNContactGivenNameKey,
+            CNContactFamilyNameKey,
+            CNContactPhoneNumbersKey
+        ]
+        host.present(picker, animated: true)
+    }
+
+    nonisolated public func contactPicker(
+        _ picker: CNContactPickerViewController,
+        didSelect contacts: [CNContact]
+    ) {
+        let rawNumbers = contacts.compactMap { $0.phoneNumbers.first?.value.stringValue }
+        let uniqueNumbers = ClubInviteMessageBuilder.extractPhoneNumbers(from: rawNumbers)
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            guard !uniqueNumbers.isEmpty else {
+                self.finish(.failed("No phone numbers were found on the selected contacts."))
+                return
+            }
+            self.pendingRecipientCount = uniqueNumbers.count
+            await self.presentMessageComposerAfterPickerDismisses(recipients: uniqueNumbers)
+        }
+    }
+
+    nonisolated public func contactPickerDidCancel(_ picker: CNContactPickerViewController) {
+        Task { @MainActor [weak self] in
+            self?.finish(.cancelled)
+        }
+    }
+
+    nonisolated public func messageComposeViewController(
+        _ controller: MFMessageComposeViewController,
+        didFinishWith result: MessageComposeResult
+    ) {
+        MainActor.assumeIsolated {
+            controller.dismiss(animated: true) { [weak self] in
+                guard let self else { return }
+                switch result {
+                case .sent:
+                    self.finish(.sent(max(1, self.pendingRecipientCount)))
+                case .cancelled:
+                    self.finish(.cancelled)
+                case .failed:
+                    self.finish(.failed("Could not send invite. Try Share Invite instead."))
+                @unknown default:
+                    self.finish(.cancelled)
+                }
+            }
+        }
+    }
+
+    private func presentMessageComposerAfterPickerDismisses(recipients: [String]) async {
+        // Wait cleanly for CNContactPickerViewController's system dismissal animation to settle.
+        for _ in 0..<12 {
+            try? await Task.sleep(for: .milliseconds(80))
+            if let top = Self.topViewController(), !(top is CNContactPickerViewController) {
+                break
+            }
+        }
+
+        guard MFMessageComposeViewController.canSendText() else {
+            UIPasteboard.general.string = pendingMessageBody
+            finish(.copiedFallback(recipients.count))
+            return
+        }
+
+        guard let host = Self.topViewController() else {
+            UIPasteboard.general.string = pendingMessageBody
+            finish(.copiedFallback(recipients.count))
+            return
+        }
+
+        let composer = MFMessageComposeViewController()
+        composer.messageComposeDelegate = self
+        composer.recipients = recipients
+        composer.body = pendingMessageBody
+        host.present(composer, animated: true)
+    }
+
+    private func finish(_ outcome: ContactInviteOutcome) {
+        let handler = onComplete
+        onComplete = nil
+        handler?(outcome)
+    }
+
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+        let root = scenes
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .rootViewController
+            ?? scenes.flatMap(\.windows).first?.rootViewController
+
+        var current = root
+        while let presented = current?.presentedViewController, !presented.isBeingDismissed {
+            current = presented
+        }
+        return current
     }
 }
