@@ -17,9 +17,10 @@ public struct OnboardingView: View {
     @State private var msaCodeInput = ""
     @State private var codeStatusText: String?
     @State private var contactInviteStatus: String?
+    @State private var invitedFriendsCount = 0
     @State private var contactInvitePresenter = ContactInvitePresenter()
 
-    private let totalSteps = 5
+    private let totalSteps = 6
 
     public init() {}
 
@@ -115,7 +116,8 @@ public struct OnboardingView: View {
             case 1: stepTwoSleeperProfile
             case 2: stepThreeObstacle
             case 3: stepFourSetup
-            default: stepFivePlanSummary
+            case 4: stepFiveInviteFriends
+            default: stepSixPlanSummary
             }
         }
     }
@@ -416,9 +418,112 @@ public struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 5: Personalized Fajr Plan Summary
+    // MARK: - Step 5: Invite Friends (Skippable)
 
-    private var stepFivePlanSummary: some View {
+    private var stepFiveInviteFriends: some View {
+        let userInitial = displayName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .first
+            .map { String($0).uppercased() } ?? "Y"
+
+        return VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Fajr is easier together.")
+                    .font(FajrType.editorialLarge)
+                    .foregroundStyle(FajrTheme.textPrimary)
+
+                Text("Select friends or family from your Contacts to invite into your FajrClub circle. You can always skip and do this later.")
+                    .font(.subheadline)
+                    .foregroundStyle(FajrTheme.textSecondary)
+            }
+
+            // Quiet architectural Dawn Circle preview card
+            VStack(spacing: 18) {
+                HStack(spacing: 18) {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Circle()
+                                .fill(FajrTheme.sage.opacity(0.16))
+                                .frame(width: 52, height: 52)
+                            Circle()
+                                .stroke(FajrTheme.sage, lineWidth: 1.75)
+                                .frame(width: 52, height: 52)
+                            Text(userInitial)
+                                .font(.headline.weight(.semibold))
+                                .foregroundStyle(FajrTheme.sage)
+                        }
+                        Text("You")
+                            .font(.caption)
+                            .foregroundStyle(FajrTheme.textPrimary)
+                    }
+
+                    ForEach(0..<3, id: \.self) { index in
+                        let lit = index < invitedFriendsCount
+                        VStack(spacing: 6) {
+                            ZStack {
+                                Circle()
+                                    .fill(lit ? FajrTheme.accent.opacity(0.14) : FajrTheme.surfaceElevated)
+                                    .frame(width: 52, height: 52)
+                                if lit {
+                                    Circle()
+                                        .stroke(FajrTheme.accent, lineWidth: 1.5)
+                                        .frame(width: 52, height: 52)
+                                    Image(systemName: "checkmark")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(FajrTheme.accent)
+                                } else {
+                                    Circle()
+                                        .stroke(FajrTheme.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                                        .frame(width: 52, height: 52)
+                                    Image(systemName: "plus")
+                                        .font(.subheadline)
+                                        .foregroundStyle(FajrTheme.textTertiary)
+                                }
+                            }
+                            .animation(.spring(response: 0.35, dampingFraction: 0.8), value: invitedFriendsCount)
+
+                            Text(lit ? "Invited" : "Friend")
+                                .font(.caption)
+                                .foregroundStyle(lit ? FajrTheme.accent : FajrTheme.textTertiary)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+
+                FajrHairline()
+
+                HStack(spacing: 10) {
+                    Image(systemName: "lock")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textTertiary)
+                    Text("Only the contacts you tap are opened in Messages. Nothing is uploaded or stored.")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(18)
+            .fajrGroup()
+
+            if let contactInviteStatus {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.sage)
+                    Text(contactInviteStatus)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.sage)
+                }
+                .padding(.horizontal, 4)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+
+    // MARK: - Step 6: Personalized Fajr Plan Summary
+
+    private var stepSixPlanSummary: some View {
         let nextFajrAlarm = appState.tomorrowSchedule.fajr.addingTimeInterval(
             Double(appState.preferences.fajrAlarmOffsetMinutes) * 60
         )
@@ -510,39 +615,6 @@ public struct OnboardingView: View {
                 }
             }
             .buttonStyle(FajrSecondaryButtonStyle())
-
-            // Invite friends directly from Contacts if waking up with accountability matters
-            if mainObstacle == .wakingAlone {
-                VStack(spacing: 8) {
-                    Button {
-                        HapticEngine.light()
-                        let body = ClubInviteMessageBuilder.generalAppInvite(senderName: displayName)
-                        contactInvitePresenter.startInvite(messageBody: body) { outcome in
-                            switch outcome {
-                            case .sent(let count):
-                                contactInviteStatus = "Invite sent to \(count) \(count == 1 ? "friend" : "friends")."
-                                HapticEngine.success()
-                            case .copiedFallback(let count):
-                                contactInviteStatus = "Invite copied for \(count) \(count == 1 ? "friend" : "friends")."
-                                HapticEngine.light()
-                            case .failed(let reason):
-                                contactInviteStatus = reason
-                            case .cancelled:
-                                break
-                            }
-                        }
-                    } label: {
-                        Label("Invite Friends from Contacts", systemImage: "person.crop.circle.badge.plus")
-                    }
-                    .buttonStyle(FajrSecondaryButtonStyle())
-
-                    if let contactInviteStatus {
-                        Text(contactInviteStatus)
-                            .font(.footnote)
-                            .foregroundStyle(FajrTheme.sage)
-                    }
-                }
-            }
 
             // Discreet optional partner code disclosure
             if showPartnerCodeField {
@@ -671,7 +743,45 @@ public struct OnboardingView: View {
 
     private var footerControls: some View {
         VStack(spacing: 10) {
-            if currentStep < totalSteps - 1 {
+            if currentStep == 4 {
+                if invitedFriendsCount > 0 {
+                    Button {
+                        HapticEngine.light()
+                        advanceStep()
+                    } label: {
+                        Text("Continue")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        HapticEngine.light()
+                        launchContactInvite()
+                    } label: {
+                        Text("Invite More Friends")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                    .padding(.top, 2)
+                } else {
+                    Button {
+                        HapticEngine.light()
+                        launchContactInvite()
+                    } label: {
+                        Label("Select Friends from Contacts", systemImage: "person.crop.circle.badge.plus")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        HapticEngine.light()
+                        advanceStep()
+                    } label: {
+                        Text("Skip for now")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    .padding(.top, 2)
+                }
+            } else if currentStep < totalSteps - 1 {
                 Button {
                     HapticEngine.light()
                     advanceStep()
@@ -699,6 +809,28 @@ public struct OnboardingView: View {
         }
     }
 
+    private func launchContactInvite() {
+        let body = ClubInviteMessageBuilder.generalAppInvite(senderName: displayName)
+        contactInvitePresenter.startInvite(messageBody: body) { outcome in
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                switch outcome {
+                case .sent(let count):
+                    invitedFriendsCount += count
+                    contactInviteStatus = "Sent invite to \(count) \(count == 1 ? "friend" : "friends")."
+                    HapticEngine.success()
+                case .copiedFallback(let count):
+                    invitedFriendsCount += count
+                    contactInviteStatus = "Invite copied for \(count) \(count == 1 ? "friend" : "friends"). Paste in Messages to send."
+                    HapticEngine.light()
+                case .failed(let reason):
+                    contactInviteStatus = reason
+                case .cancelled:
+                    break
+                }
+            }
+        }
+    }
+
     private func goBack() {
         guard currentStep > 0 else { return }
         isNameFocused = false
@@ -716,8 +848,8 @@ public struct OnboardingView: View {
                 appState.preferences.displayName = trimmed
             }
         }
-        if currentStep == 3 {
-            // Apply personalized profile right before displaying Step 5 ("Your Fajr Plan")
+        if currentStep == 3 || currentStep == 4 {
+            // Apply personalized profile cleanly before displaying Step 6 ("Your Fajr Plan")
             appState.preferences.applyOnboardingProfile(
                 sleeper: sleeperProfile,
                 obstacle: mainObstacle,
@@ -745,15 +877,17 @@ public struct OnboardingView: View {
             didManuallyChooseMethod: didManuallyChooseMethod,
             isPro: appState.subscriptionService.isPro
         )
-        appState.preferences.hasCompletedOnboarding = true
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) {
+            appState.preferences.hasCompletedOnboarding = true
+        }
 
-        // If user's main obstacle is waking up alone, open Clubs as a helpful follow-up cue after Today
         Task {
             _ = await appState.notificationService.requestAuthorization()
             await appState.syncAlarms()
             await appState.syncNotifications()
             appState.syncFocusShield()
             if openPaywall {
+                try? await Task.sleep(for: .milliseconds(1250))
                 appState.presentPaywall(headline: "Start your 7-day free trial.")
             }
         }
