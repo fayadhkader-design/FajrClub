@@ -1086,3 +1086,73 @@ public struct OnboardingView: View {
         }
     }
 }
+
+/// Compact mock screen illustrating what a paused app looks like during a 15-minute
+/// Salah Focus Window so new users understand Focus Shield at a glance before granting Screen Time.
+private struct FocusShieldPreviewCard: View {
+    var body: some View {
+        let canvas = Color(red: 0.043, green: 0.043, blue: 0.051)
+        let surface = Color(red: 0.098, green: 0.098, blue: 0.112)
+        let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+        let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+        let muted = Color(red: 0.647, green: 0.631, blue: 0.604)
+
+        VStack(spacing: 12) {
+            HStack {
+                Text("15-Min Salah Focus Preview")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(muted)
+                Spacer()
+                Text("Lifts on check-in")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(copper)
+            }
+
+            VStack(spacing: 10) {
+                Image(systemName: "moon")
+                    .font(.title2.weight(.light))
+                    .foregroundStyle(copper)
+
+                VStack(spacing: 3) {
+                    Text("Time for Salah")
+                        .font(.system(.headline, design: .serif, weight: .semibold))
+                        .foregroundStyle(ink)
+                    Text("Distracting apps pause for 15 minutes at prayer time until you check in.")
+                        .font(.caption)
+                        .foregroundStyle(muted)
+                        .multilineTextAlignment(.center)
+                }
+
+                HStack(spacing: 8) {
+                    Text("Stay Focused")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(canvas)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(copper))
+
+                    Text("Unlock in FajrClub")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(copper)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(surface))
+                }
+                .padding(.top, 2)
+            }
+            .padding(.vertical, 16)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(canvas)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 0.75)
+            )
+        }
+        .padding(14)
+        .fajrGroup()
+    }
+}
