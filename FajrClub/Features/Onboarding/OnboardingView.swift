@@ -23,7 +23,8 @@ public struct OnboardingView: View {
     @State private var contactInvitePresenter = ContactInvitePresenter()
     @State private var showShieldPicker = false
     @State private var draftShieldSelection = FamilyActivitySelection()
-    @State private var shieldSetupNote: String?
+    @State private var shieldLimitWarning: String?
+    @State private var shieldPaywallPrompt: OnboardingPaywallPrompt?
 
     private let totalSteps = 8
     private let quickFajrOffsets = [-10, 0, 10]
@@ -135,18 +136,20 @@ public struct OnboardingView: View {
         .familyActivityPicker(
             headerText: appState.subscriptionService.isPro
                 ? "Choose apps or categories to pause during prayer times."
-                : "Free includes 1 app (e.g. TikTok, Instagram, or Discord). Pro unlocks unlimited apps.",
+                : "Free includes 1 individual app (like TikTok or Instagram). Selecting All Apps, categories, or 2+ apps requires FajrClub Pro.",
             isPresented: $showShieldPicker,
             selection: $draftShieldSelection
         )
         .onChange(of: showShieldPicker) { _, isPresented in
             if !isPresented {
                 let shield = appState.focusShieldService
+                let attemptedSummary = FocusShieldStateStore.summary(for: draftShieldSelection)
                 let accepted = shield.applySelection(
                     draftShieldSelection,
                     isPro: appState.subscriptionService.isPro
                 )
                 if accepted {
+                    shieldLimitWarning = nil
                     if !shield.selectionSummary.isEmpty {
                         shield.config.salahWindowEnabled = true
                         shield.config.salahWindowMinutes = 15
@@ -155,14 +158,20 @@ public struct OnboardingView: View {
                         }
                     }
                     appState.syncFocusShield()
-                    shieldSetupNote = shield.selectionSummary.isEmpty
-                        ? nil
-                        : "15-minute prayer focus armed for \(shield.selectionSummary.totalCount) \(shield.selectionSummary.totalCount == 1 ? "item" : "items")."
                 } else {
                     draftShieldSelection = shield.selection
-                    shieldSetupNote = "Free includes 1 app. Pick 1 app now, or unlock unlimited apps with Pro."
+                    shieldLimitWarning = attemptedSummary.proUpgradeReason
+                    HapticEngine.warning()
+                    let headline = attemptedSummary.proPaywallHeadline
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        shieldPaywallPrompt = OnboardingPaywallPrompt(headline: headline)
+                    }
                 }
             }
+        }
+        .sheet(item: $shieldPaywallPrompt) { prompt in
+            PaywallView(headline: prompt.headline)
         }
     }
 
@@ -632,14 +641,15 @@ public struct OnboardingView: View {
     private var stepSixFocusShieldSetup: some View {
         let shield = appState.focusShieldService
         let summary = shield.selectionSummary
+        let isPro = appState.subscriptionService.isPro
 
-        return VStack(alignment: .leading, spacing: 26) {
+        return VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Quiet distractions at prayer time.")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("Pause 1 distracting app for 15 minutes when prayer starts. Checking off your prayer lifts it early.")
+                Text("Start by pausing your #1 distracting app for 15 minutes when prayer starts. Checking off your prayer lifts it early.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
@@ -647,8 +657,73 @@ public struct OnboardingView: View {
 
             FocusShieldPreviewCard()
 
-            // Minimal progress note directly on canvas (zero redundant checklist boxes)
-            VStack(spacing: 8) {
+            // Clear Free vs. Pro tier pill right below the preview
+            if !isPro {
+                Button {
+                    HapticEngine.light()
+                    shieldPaywallPrompt = OnboardingPaywallPrompt(
+                        headline: "Pause all apps & categories with Pro."
+                    )
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("1 app free")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(FajrTheme.sage)
+                        Text("·")
+                            .foregroundStyle(FajrTheme.textTertiary)
+                        Text("All apps & categories with Pro")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(FajrTheme.accent)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(FajrTheme.surface)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .stroke(FajrTheme.border, lineWidth: 0.75)
+                    )
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+            }
+
+            // Always-visible Pro limit notice when Free user tries picking All Apps or 2+ apps
+            if let shieldLimitWarning, !isPro {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(shieldLimitWarning)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Button("Upgrade to FajrClub Pro") {
+                        HapticEngine.light()
+                        shieldPaywallPrompt = OnboardingPaywallPrompt(
+                            headline: "Pause all apps & categories with Pro."
+                        )
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(FajrTheme.accent)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(FajrTheme.accent.opacity(0.08))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(FajrTheme.accent.opacity(0.35), lineWidth: 1)
+                )
+            }
+
+            // Minimal progress status directly on canvas
+            VStack(spacing: 6) {
                 if shield.isAuthorized && !summary.isEmpty {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
@@ -664,25 +739,11 @@ public struct OnboardingView: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.subheadline)
                             .foregroundStyle(FajrTheme.sage)
-                        Text("Screen Time allowed. Pick 1 free app below.")
+                        Text(isPro ? "Screen Time ready. Pick apps to pause below." : "Screen Time ready. Pick 1 free app below.")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(FajrTheme.sage)
                     }
                     .frame(maxWidth: .infinity)
-                } else {
-                    Text("1 app included free · Customizable anytime in Focus Shield")
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                }
-
-                if let shieldSetupNote, !shield.isAuthorized || summary.isEmpty {
-                    Text(shieldSetupNote)
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.accent)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -1077,10 +1138,11 @@ public struct OnboardingView: View {
 
                     Button {
                         HapticEngine.light()
+                        shieldLimitWarning = nil
                         draftShieldSelection = shield.selection
                         showShieldPicker = true
                     } label: {
-                        Text("Change paused app")
+                        Text(appState.subscriptionService.isPro ? "Change paused apps" : "Change paused app (1 free)")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(FajrTheme.textSecondary)
                     }
@@ -1111,10 +1173,11 @@ public struct OnboardingView: View {
                 } else {
                     Button {
                         HapticEngine.light()
+                        shieldLimitWarning = nil
                         draftShieldSelection = shield.selection
                         showShieldPicker = true
                     } label: {
-                        Text("Pick 1 Free App")
+                        Text(appState.subscriptionService.isPro ? "Pick Apps to Pause" : "Pick 1 Free App")
                     }
                     .buttonStyle(FajrPrimaryButtonStyle())
 
@@ -1303,6 +1366,11 @@ public struct OnboardingView: View {
             }
         }
     }
+}
+
+private struct OnboardingPaywallPrompt: Identifiable {
+    let id = UUID()
+    let headline: String
 }
 
 /// Standalone floating obsidian preview illustrating how a paused app appears
