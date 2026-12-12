@@ -37,6 +37,17 @@ public enum ShieldReason: String, Codable, Hashable, Sendable {
         }
     }
 
+    public var associatedPrayer: Prayer? {
+        switch self {
+        case .fajrWindow: .fajr
+        case .dhuhrWindow: .dhuhr
+        case .asrWindow: .asr
+        case .maghribWindow: .maghrib
+        case .ishaWindow: .isha
+        case .bedtimePreFajr, .manualFocus: nil
+        }
+    }
+
     public var shieldSubtitle: String {
         switch self {
         case .bedtimePreFajr:
@@ -81,6 +92,7 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
     public var salahWindowEnabled: Bool
     public var salahWindowMinutes: Int
     public var shieldedPrayers: Set<Prayer>
+    public var dhikrUnlockEnabled: Bool
     public var strictPartnerUnlockEnabled: Bool
     public var partnerPairingSeed: String
     public var lastEmergencyOverrideDateISO: String?
@@ -94,6 +106,7 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
         salahWindowEnabled: Bool = false,
         salahWindowMinutes: Int = 15,
         shieldedPrayers: Set<Prayer> = Set(Prayer.allCases),
+        dhikrUnlockEnabled: Bool = true,
         strictPartnerUnlockEnabled: Bool = false,
         partnerPairingSeed: String = AccountabilityCodeGenerator.generateSeed(),
         lastEmergencyOverrideDateISO: String? = nil
@@ -106,6 +119,7 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
         self.salahWindowEnabled = salahWindowEnabled
         self.salahWindowMinutes = salahWindowMinutes
         self.shieldedPrayers = shieldedPrayers
+        self.dhikrUnlockEnabled = dhikrUnlockEnabled
         self.strictPartnerUnlockEnabled = strictPartnerUnlockEnabled
         self.partnerPairingSeed = partnerPairingSeed
         self.lastEmergencyOverrideDateISO = lastEmergencyOverrideDateISO
@@ -121,6 +135,7 @@ public struct FocusShieldConfig: Codable, Hashable, Sendable {
         salahWindowEnabled = try c.decodeIfPresent(Bool.self, forKey: .salahWindowEnabled) ?? false
         salahWindowMinutes = try c.decodeIfPresent(Int.self, forKey: .salahWindowMinutes) ?? 15
         shieldedPrayers = try c.decodeIfPresent(Set<Prayer>.self, forKey: .shieldedPrayers) ?? Set(Prayer.allCases)
+        dhikrUnlockEnabled = try c.decodeIfPresent(Bool.self, forKey: .dhikrUnlockEnabled) ?? true
         strictPartnerUnlockEnabled = try c.decodeIfPresent(Bool.self, forKey: .strictPartnerUnlockEnabled) ?? false
         partnerPairingSeed = try c.decodeIfPresent(String.self, forKey: .partnerPairingSeed) ?? AccountabilityCodeGenerator.generateSeed()
         lastEmergencyOverrideDateISO = try c.decodeIfPresent(String.self, forKey: .lastEmergencyOverrideDateISO)
