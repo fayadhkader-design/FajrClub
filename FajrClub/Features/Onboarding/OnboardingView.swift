@@ -26,7 +26,7 @@ public struct OnboardingView: View {
     @State private var shieldSetupNote: String?
 
     private let totalSteps = 8
-    private let quickFajrOffsets = [-15, -10, 0, 10]
+    private let quickFajrOffsets = [-10, 0, 10]
 
     public init() {}
 
@@ -74,13 +74,19 @@ public struct OnboardingView: View {
                 }
 
                 VStack(spacing: 0) {
-                    FajrHairline()
                     footerControls
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
+                        .padding(.horizontal, 22)
+                        .padding(.top, 12)
                         .padding(.bottom, 18)
                 }
-                .background(FajrTheme.canvas)
+                .background(
+                    LinearGradient(
+                        colors: [FajrTheme.canvas.opacity(0), FajrTheme.canvas, FajrTheme.canvas],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                )
             }
         }
         .onAppear {
@@ -170,79 +176,97 @@ public struct OnboardingView: View {
     // MARK: - Progress Bar
 
     private var progressHeader: some View {
-        VStack(spacing: 12) {
-            HStack {
-                if currentStep > 0 {
-                    Button {
-                        HapticEngine.light()
-                        goBack()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "chevron.left")
-                                .font(.footnote.weight(.semibold))
-                            Text("Back")
-                                .font(.subheadline)
-                        }
-                        .foregroundStyle(FajrTheme.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                    .transition(.opacity)
-                } else {
-                    Text("FajrClub")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                        .transition(.opacity)
-                }
+        let progress = Double(currentStep + 1) / Double(totalSteps)
 
-                Spacer()
-
-                Text("\(currentStep + 1) of \(totalSteps)")
-                    .font(.footnote.monospacedDigit())
+        return HStack(spacing: 14) {
+            Button {
+                HapticEngine.light()
+                goBack()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FajrTheme.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .background(
+                        Circle()
+                            .fill(FajrTheme.surfaceElevated)
+                    )
             }
-            .animation(.easeOut(duration: 0.2), value: currentStep > 0)
+            .buttonStyle(.plain)
+            .opacity(currentStep > 0 ? 1 : 0)
+            .disabled(currentStep == 0)
+            .accessibilityLabel("Back")
+            .accessibilityHidden(currentStep == 0)
 
-            HStack(spacing: 6) {
-                ForEach(0..<totalSteps, id: \.self) { index in
-                    Capsule()
-                        .fill(index <= currentStep ? FajrTheme.accent : FajrTheme.surfaceElevated)
-                        .frame(height: 3.5)
-                        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: currentStep)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(FajrTheme.surfaceElevated)
+                    Capsule(style: .continuous)
+                        .fill(FajrTheme.accent)
+                        .frame(width: max(12, geo.size.width * progress))
+                        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: currentStep)
                 }
             }
+            .frame(height: 4)
+
+            // Balanced trailing spacer so the progress track stays optically centered
+            Color.clear
+                .frame(width: 32, height: 32)
         }
     }
 
     // MARK: - Step 1: Calm Welcome
 
     private var stepOneWelcome: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Wake up for Fajr.")
-                    .font(FajrType.editorialLarge)
-                    .foregroundStyle(FajrTheme.textPrimary)
+        VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 18) {
+                OnboardingDawnMark()
+                    .padding(.top, 14)
 
-                Text("Silent-Mode alarms, local prayer times, and quiet accountability, tailored to your sleep in under a minute.")
-                    .font(.body)
-                    .foregroundStyle(FajrTheme.textSecondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Wake up for Fajr.")
+                        .font(FajrType.editorialLarge)
+                        .foregroundStyle(FajrTheme.textPrimary)
+
+                    Text("Silent-Mode alarms, offline prayer times, and quiet accountability, tailored to your mornings in under a minute.")
+                        .font(.body)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .padding(.top, 12)
 
             VStack(alignment: .leading, spacing: 8) {
-                FajrSectionTitle("Your First Name", trailing: "Optional")
+                Text("What should we call you?")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(FajrTheme.textSecondary)
 
-                TextField("Used only if you join a club", text: $displayName)
+                TextField("First name (optional)", text: $displayName)
                     .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
                     .submitLabel(.continue)
                     .focused($isNameFocused)
                     .onSubmit {
                         HapticEngine.light()
                         advanceStep()
                     }
+                    .font(.body)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .fajrGroup()
+                    .padding(.vertical, 15)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(FajrTheme.surface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(isNameFocused ? FajrTheme.accent : FajrTheme.border, lineWidth: isNameFocused ? 1.25 : 0.75)
+                    )
                     .foregroundStyle(FajrTheme.textPrimary)
+
+                Text("Only shown if you join a Fajr circle.")
+                    .font(.caption)
+                    .foregroundStyle(FajrTheme.textTertiary)
+                    .padding(.horizontal, 2)
             }
         }
     }
@@ -1390,5 +1414,35 @@ private struct FocusShieldPreviewCard: View {
         }
         .padding(14)
         .fajrGroup()
+    }
+}
+
+/// Minimal architectural horizon emblem used at the start of onboarding.
+private struct OnboardingDawnMark: View {
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // Subtle rising half-arc
+            Circle()
+                .trim(from: 0.52, to: 0.98)
+                .stroke(
+                    FajrTheme.accent,
+                    style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                )
+                .frame(width: 40, height: 40)
+                .offset(y: 16)
+
+            // Crisp copper dawn dot
+            Circle()
+                .fill(FajrTheme.accent)
+                .frame(width: 7, height: 7)
+                .offset(y: -4)
+
+            // Quiet horizon line
+            Capsule(style: .continuous)
+                .fill(FajrTheme.textTertiary.opacity(0.45))
+                .frame(width: 54, height: 1.5)
+        }
+        .frame(width: 54, height: 28, alignment: .bottom)
+        .accessibilityHidden(true)
     }
 }
