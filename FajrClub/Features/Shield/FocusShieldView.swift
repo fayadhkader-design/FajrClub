@@ -1,16 +1,19 @@
 import FamilyControls
+import SwiftData
 import SwiftUI
 import UIKit
 
 /// Native grouped Salah & Pre-Fajr Focus Shield control center.
 public struct FocusShieldView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
 
     @State private var showActivityPicker = false
     @State private var draftSelection = FamilyActivitySelection()
     @State private var partnerUnlockInput = ""
     @State private var showEmergencyConfirm = false
+    @State private var showDhikrUnlockSheet = false
     @State private var freeLimitNotice: String?
     @State private var localPaywallPrompt: FocusPaywallPrompt?
 
@@ -56,7 +59,17 @@ public struct FocusShieldView: View {
         .onAppear {
             shield.refreshState()
             draftSelection = shield.selection
+            if appState.shouldPromptDhikrUnlockOnShieldOpen && shield.isShieldEngaged && !shield.config.strictPartnerUnlockEnabled {
+                appState.shouldPromptDhikrUnlockOnShieldOpen = false
+                showDhikrUnlockSheet = true
+            }
             Task { await appState.notificationService.refreshAuthorizationStatus() }
+        }
+        .onChange(of: appState.shouldPromptDhikrUnlockOnShieldOpen) { _, shouldOpen in
+            if shouldOpen && shield.isShieldEngaged && !shield.config.strictPartnerUnlockEnabled {
+                appState.shouldPromptDhikrUnlockOnShieldOpen = false
+                showDhikrUnlockSheet = true
+            }
         }
         .familyActivityPicker(
             headerText: appState.subscriptionService.isPro
@@ -89,6 +102,16 @@ public struct FocusShieldView: View {
         }
         .sheet(item: $localPaywallPrompt) { prompt in
             PaywallView(headline: prompt.headline)
+        }
+        .sheet(isPresented: $showDhikrUnlockSheet) {
+            DhikrShieldUnlockSheet(
+                reason: shield.activeReason ?? .manualFocus
+            ) { prayedPrayer in
+                if let prayer = prayedPrayer {
+                    markPrayerCompleted(prayer)
+                }
+                _ = shield.liftShield()
+            }
         }
         .alert("Use Daily Override?", isPresented: $showEmergencyConfirm) {
             Button("Lift Shield", role: .destructive) {
@@ -151,6 +174,14 @@ public struct FocusShieldView: View {
 
                     if shield.config.strictPartnerUnlockEnabled {
                         strictUnlockControls
+                    } else if shield.config.dhikrUnlockEnabled {
+                        Button {
+                            HapticEngine.light()
+                            showDhikrUnlockSheet = true
+                        } label: {
+                            Label("Pray or Dhikr to Unlock", systemImage: "moon.stars")
+                        }
+                        .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.sage, foreground: .white))
                     } else {
                         Button("Lift Shield") {
                             _ = shield.liftShield()
@@ -485,6 +516,26 @@ public struct FocusShieldView: View {
 
     private var partnerLockSection: some View {
         Section {
+            Toggle(isOn: Binding(
+                get: { shield.config.dhikrUnlockEnabled },
+                set: { shield.config.dhikrUnlockEnabled = $0 }
+            )) {
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Pray or Dhikr to Unlock")
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text("Check off prayer or recite 3 dhikr before reopening paused apps")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                } icon: {
+                    Image(systemName: "moon.stars")
+                        .foregroundStyle(FajrTheme.accent)
+                }
+            }
+            .tint(FajrTheme.sage)
+            .listRowBackground(FajrTheme.surface)
+
             NavigationLink {
                 PartnerLockSettingsView()
             } label: {
@@ -499,9 +550,29 @@ public struct FocusShieldView: View {
             }
             .listRowBackground(FajrTheme.surface)
         } header: {
-            Text("Accountability")
+            Text("Mindful Unlock & Accountability")
         } footer: {
-            Text("Optionally require a friend's rotating code to unlock early. Your app selections never leave this iPhone.")
+            Text("Pause mindless reopening with a prayer check-in or 3 short dhikr, or require a friend's rotating code. App selections never leave this iPhone.")
+        }
+    }
+
+    private func markPrayerCompleted(_ prayer: Prayer) {
+        let todayISO = SharedAlarmStateStore.isoDayString()
+        let descriptor = FetchDescriptor<DailyPrayerLog>(
+            predicate: #Predicate { $0.dateISO == todayISO }
+        )
+        let log: DailyPrayerLog
+        if let existing = try? modelContext.fetch(descriptor).first {
+            log = existing
+        } else {
+            let created = DailyPrayerLog(dateISO: todayISO, date: .now)
+            modelContext.insert(created)
+            log = created
+        }
+        log.setCompleted(prayer, true)
+        try? modelContext.save()
+        if prayer == .fajr {
+            appState.notificationService.cancelTodaysFajrLastCall()
         }
     }
 
@@ -628,4 +699,185 @@ private struct PartnerLockSettingsView: View {
 private struct FocusPaywallPrompt: Identifiable {
     let id = UUID()
     let headline: String
+}
+
+// MARK: - Pray or 3-Step Dhikr Mindful Unlock Sheet
+
+public struct DhikrShieldUnlockSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    public let reason: ShieldReason
+    public let onUnlock: (Prayer?) -> Void
+
+    @State private var completedDhikrCount = 0
+    @State private var didUnlock = false
+
+    private struct DhikrPrompt {
+        let arabic: String
+        let transliteration: String
+        let meaning: String
+    }
+
+    private let prompts: [DhikrPrompt] = [
+        DhikrPrompt(arabic: "سُبْحَانَ اللَّهِ", transliteration: "SubhanAllah", meaning: "Glory be to Allah"),
+        DhikrPrompt(arabic: "الْحَمْدُ لِلَّهِ", transliteration: "Alhamdulillah", meaning: "All praise is due to Allah"),
+        DhikrPrompt(arabic: "اللَّهُ أَكْبَرُ", transliteration: "Allahu Akbar", meaning: "Allah is the Greatest")
+    ]
+
+    public init(reason: ShieldReason, onUnlock: @escaping (Prayer?) -> Void) {
+        self.reason = reason
+        self.onUnlock = onUnlock
+    }
+
+    public var body: some View {
+        NavigationStack {
+            ZStack {
+                FajrDawnCanvas()
+
+                VStack(spacing: 26) {
+                    // Header & Quranic reflection
+                    VStack(spacing: 10) {
+                        Image(systemName: "moon.stars")
+                            .font(.title.weight(.light))
+                            .foregroundStyle(FajrTheme.accent)
+                            .padding(.top, 10)
+
+                        Text(reason.shieldTitle)
+                            .font(FajrType.editorialLarge)
+                            .foregroundStyle(FajrTheme.textPrimary)
+
+                        VStack(spacing: 3) {
+                            Text("\"Establish prayer for My remembrance.\"")
+                                .font(.subheadline.italic())
+                                .foregroundStyle(FajrTheme.textSecondary)
+                            Text("Quran 20:14")
+                                .font(.caption)
+                                .foregroundStyle(FajrTheme.textTertiary)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+
+                    // Option 1: Direct Prayer Check-In
+                    Button {
+                        triggerUnlock(prayedPrayer: reason.associatedPrayer)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                            Text(
+                                reason.associatedPrayer.map { "I've Prayed \($0.displayName)" }
+                                    ?? "I've Finished Praying"
+                            )
+                        }
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle(tint: FajrTheme.sage, foreground: .white))
+                    .disabled(didUnlock)
+
+                    // Subtle divider
+                    HStack(spacing: 12) {
+                        FajrHairline()
+                        Text("or recite 3 dhikr to unlock")
+                            .font(.caption)
+                            .foregroundStyle(FajrTheme.textTertiary)
+                            .fixedSize()
+                        FajrHairline()
+                    }
+
+                    // Option 2: 3-Tap Mindful Dhikr Card
+                    VStack(spacing: 20) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<prompts.count, id: \.self) { index in
+                                Capsule(style: .continuous)
+                                    .fill(
+                                        index < completedDhikrCount
+                                            ? FajrTheme.sage
+                                            : (index == completedDhikrCount ? FajrTheme.accent : FajrTheme.surfaceElevated)
+                                    )
+                                    .frame(height: 5)
+                                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: completedDhikrCount)
+                            }
+                        }
+
+                        if didUnlock {
+                            VStack(spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.largeTitle)
+                                    .foregroundStyle(FajrTheme.sage)
+                                Text("Focus Shield Lifted")
+                                    .font(.headline)
+                                    .foregroundStyle(FajrTheme.sage)
+                            }
+                            .padding(.vertical, 22)
+                            .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                        } else {
+                            let active = prompts[min(completedDhikrCount, prompts.count - 1)]
+                            VStack(spacing: 8) {
+                                Text(active.arabic)
+                                    .font(.system(size: 32, weight: .regular))
+                                    .foregroundStyle(FajrTheme.textPrimary)
+                                    .padding(.top, 4)
+
+                                Text(active.transliteration)
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(FajrTheme.accent)
+
+                                Text(active.meaning)
+                                    .font(.footnote)
+                                    .foregroundStyle(FajrTheme.textSecondary)
+                            }
+                            .id(completedDhikrCount)
+                            .transition(.opacity)
+                            .padding(.vertical, 6)
+
+                            Button {
+                                advanceDhikr()
+                            } label: {
+                                Text("Tap After Reciting (\(completedDhikrCount + 1) of \(prompts.count))")
+                            }
+                            .buttonStyle(FajrPrimaryButtonStyle())
+                        }
+                    }
+                    .padding(20)
+                    .fajrGroup()
+
+                    Spacer()
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Stay Focused") {
+                        dismiss()
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(FajrTheme.textSecondary)
+                }
+            }
+        }
+    }
+
+    private func advanceDhikr() {
+        HapticEngine.medium()
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            completedDhikrCount += 1
+        }
+        if completedDhikrCount >= prompts.count {
+            triggerUnlock(prayedPrayer: nil)
+        }
+    }
+
+    private func triggerUnlock(prayedPrayer: Prayer?) {
+        guard !didUnlock else { return }
+        HapticEngine.success()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            didUnlock = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            onUnlock(prayedPrayer)
+            dismiss()
+        }
+    }
 }
