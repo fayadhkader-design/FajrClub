@@ -274,108 +274,134 @@ public struct OnboardingView: View {
     // MARK: - Step 2: Sleep Profile
 
     private var stepTwoSleeperProfile: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 26) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("How hard is Fajr for you?")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("We'll tune your alarm tone, offset, and pre-Sunrise safety net automatically.")
+                Text("We'll tune your alarm sound, timing, and pre-Sunrise safety net automatically.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
-            VStack(spacing: 0) {
-                ForEach(Array(FajrSleeperProfile.allCases.enumerated()), id: \.element.id) { index, profile in
-                    let selected = sleeperProfile == profile
-                    Button {
+            VStack(spacing: 12) {
+                ForEach(FajrSleeperProfile.allCases) { profile in
+                    onboardingChoiceCard(
+                        icon: sleeperIcon(for: profile),
+                        title: profile.title,
+                        subtitle: profile.subtitle,
+                        isSelected: sleeperProfile == profile
+                    ) {
                         HapticEngine.selection()
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                             sleeperProfile = profile
                         }
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                .font(.title3.weight(.light))
-                                .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textTertiary)
-                                .scaleEffect(selected ? 1.05 : 1.0)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(profile.title)
-                                    .font(.body.weight(selected ? .semibold : .medium))
-                                    .foregroundStyle(FajrTheme.textPrimary)
-                                Text(profile.subtitle)
-                                    .font(.footnote)
-                                    .foregroundStyle(FajrTheme.textSecondary)
-                            }
-                            Spacer()
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 15)
-                        .background(selected ? FajrTheme.accent.opacity(0.08) : Color.clear)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if index < FajrSleeperProfile.allCases.count - 1 {
-                        FajrHairline(leadingInset: 50)
                     }
                 }
             }
-            .fajrGroup()
         }
     }
 
     // MARK: - Step 3: Biggest Obstacle
 
     private var stepThreeObstacle: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 26) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("What usually gets in your way?")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("We'll prioritize the right defaults so the app stays simple from day one.")
+                Text("We'll set the right defaults so the app stays calm from day one.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
-            VStack(spacing: 0) {
-                ForEach(Array(FajrMainObstacle.allCases.enumerated()), id: \.element.id) { index, obstacle in
-                    let selected = mainObstacle == obstacle
-                    Button {
+            VStack(spacing: 12) {
+                ForEach(FajrMainObstacle.allCases) { obstacle in
+                    onboardingChoiceCard(
+                        icon: obstacleIcon(for: obstacle),
+                        title: obstacle.title,
+                        subtitle: obstacle.subtitle,
+                        isSelected: mainObstacle == obstacle
+                    ) {
                         HapticEngine.selection()
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                             mainObstacle = obstacle
                         }
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                .font(.title3.weight(.light))
-                                .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textTertiary)
-                                .scaleEffect(selected ? 1.05 : 1.0)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(obstacle.title)
-                                    .font(.body.weight(selected ? .semibold : .medium))
-                                    .foregroundStyle(FajrTheme.textPrimary)
-                                Text(obstacle.subtitle)
-                                    .font(.footnote)
-                                    .foregroundStyle(FajrTheme.textSecondary)
-                            }
-                            Spacer()
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 15)
-                        .background(selected ? FajrTheme.accent.opacity(0.08) : Color.clear)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if index < FajrMainObstacle.allCases.count - 1 {
-                        FajrHairline(leadingInset: 50)
                     }
                 }
             }
-            .fajrGroup()
+        }
+    }
+
+    private func onboardingChoiceCard(
+        icon: String,
+        title: String,
+        subtitle: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(isSelected ? FajrTheme.accent : FajrTheme.textSecondary)
+                    .frame(width: 36, height: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(isSelected ? FajrTheme.accent.opacity(0.14) : FajrTheme.surfaceElevated)
+                    )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.body.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3.weight(.light))
+                    .foregroundStyle(isSelected ? FajrTheme.accent : FajrTheme.borderStrong)
+                    .scaleEffect(isSelected ? 1.05 : 1.0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isSelected ? FajrTheme.accent.opacity(0.07) : FajrTheme.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(isSelected ? FajrTheme.accent : FajrTheme.border, lineWidth: isSelected ? 1.5 : 0.75)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sleeperIcon(for profile: FajrSleeperProfile) -> String {
+        switch profile {
+        case .light: "sunrise"
+        case .snoozer: "alarm"
+        case .deep: "moon.zzz"
+        }
+    }
+
+    private func obstacleIcon(for obstacle: FajrMainObstacle) -> String {
+        switch obstacle {
+        case .lateScrolling: "iphone"
+        case .silentMode: "bell.slash"
+        case .wakingAlone: "person.2"
         }
     }
 
