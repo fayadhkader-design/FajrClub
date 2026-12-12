@@ -756,4 +756,32 @@ public final class FajrClubService: ClubServicing {
             AppConstants.sharedDefaults.set(data, forKey: storageKey)
         }
     }
+
+    #if DEBUG
+    public func seedDebugPreviewClubs() {
+        let today = SharedAlarmStateStore.isoDayString()
+        let unc = FajrClubGroup(
+            code: "UNCMSA",
+            name: "UNC Fajr Circle",
+            campusOrMasjid: "UNC Chapel Hill MSA",
+            members: [
+                ClubMember(userID: localUserID, displayName: "Fayadh", currentStreak: 14, longestStreak: 21, lastFajrDateISO: today, isCurrentUser: true),
+                ClubMember(userID: "u-bilal", displayName: "Bilal Ahmed", currentStreak: 19, longestStreak: 30, lastFajrDateISO: today),
+                ClubMember(userID: "u-maryam", displayName: "Maryam S.", currentStreak: 11, longestStreak: 16, lastFajrDateISO: today),
+                ClubMember(userID: "u-omar", displayName: "Omar Farooq", currentStreak: 7, longestStreak: 12, lastFajrDateISO: nil),
+                ClubMember(userID: "u-yusuf", displayName: "Yusuf K.", currentStreak: 4, longestStreak: 9, lastFajrDateISO: nil)
+            ]
+        )
+        let roommates = FajrClubGroup(
+            code: "DAWN05",
+            name: "Roommates",
+            campusOrMasjid: "Chapel Hill",
+            members: [
+                ClubMember(userID: localUserID, displayName: "Fayadh", currentStreak: 14, longestStreak: 21, lastFajrDateISO: today, isCurrentUser: true),
+                ClubMember(userID: "u-zaid", displayName: "Zaid H.", currentStreak: 6, longestStreak: 10, lastFajrDateISO: nil)
+            ]
+        )
+        joinedClubs = [unc, roommates]
+    }
+    #endif
 }

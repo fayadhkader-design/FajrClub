@@ -35,6 +35,9 @@ public struct FajrClubApp: App {
                     applyDebugLaunchRouteIfPresent()
                     #endif
                     await appState.bootstrap()
+                    #if DEBUG
+                    applyPostBootstrapDebugPreviewIfPresent()
+                    #endif
                     scheduleNextBackgroundRefresh()
                 }
                 .onOpenURL { url in
@@ -146,13 +149,8 @@ public struct FajrClubApp: App {
             appState.selectedTab = .alarm
         case "qibla":
             appState.selectedTab = .qibla
-        case "clubs":
+        case "clubs", "clubs-demo":
             appState.selectedTab = .clubs
-            if appState.clubService.joinedClubs.isEmpty {
-                Task {
-                    _ = try? await appState.clubService.joinClub(code: "UNCMSA", displayName: "Fayadh")
-                }
-            }
         case "settings":
             appState.selectedTab = .settings
         case "shield":
@@ -165,6 +163,15 @@ public struct FajrClubApp: App {
             appState.preferences.hasCompletedOnboarding = false
         default:
             break
+        }
+    }
+
+    @MainActor
+    private func applyPostBootstrapDebugPreviewIfPresent() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "-screenshotScreen"), idx + 1 < args.count else { return }
+        if args[idx + 1].lowercased() == "clubs-demo" {
+            appState.clubService.seedDebugPreviewClubs()
         }
     }
     #endif
