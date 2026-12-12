@@ -177,7 +177,7 @@ public final class PrayerNotificationService: NSObject {
     public static let trialDayFiveReminderID = "fajrclub.trial.day5reminder"
 
     /// Computes the local fire date 5 days after a 7-day free trial starts.
-    public static func trialDayFiveReminderDate(from startDate: Date = .now, calendar: Calendar = .current) -> Date {
+    public nonisolated static func trialDayFiveReminderDate(from startDate: Date = .now, calendar: Calendar = .current) -> Date {
         calendar.date(byAdding: .day, value: 5, to: startDate) ?? startDate.addingTimeInterval(5 * 86_400)
     }
 
