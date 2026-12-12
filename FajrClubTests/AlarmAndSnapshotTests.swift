@@ -216,4 +216,46 @@ final class AlarmAndSnapshotTests: XCTestCase {
         XCTAssertFalse(FajrAlarmMetadata.Kind.suhoor.usesWakeMission)
         XCTAssertFalse(FajrAlarmMetadata.Kind.tahajjud.usesWakeMission)
     }
+
+    @MainActor
+    func testNotificationBridgeBuffersColdLaunchAndDeliversFromBackgroundThread() async {
+        let bridge = NotificationCenterDelegateBridge.shared
+        bridge.resetForTesting()
+
+        // 1. Cold launch: notification arrives on a background XPC queue before AppState attaches
+        let coldURL = AppConstants.DeepLink.shieldUnlockURL
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                bridge.handleIncomingDeepLink(coldURL)
+                continuation.resume()
+            }
+        }
+
+        var received: [URL] = []
+        let coldDelivered = expectation(description: "Cold-launch notification replayed on main actor")
+        bridge.setDeepLinkHandler { url in
+            XCTAssertTrue(Thread.isMainThread)
+            received.append(url)
+            coldDelivered.fulfill()
+        }
+        await fulfillment(of: [coldDelivered], timeout: 2.0)
+        XCTAssertEqual(received, [coldURL], "Cold-launch notification deep link must replay when handler attaches")
+
+        // 2. Warm launch: Asr notification tapped on background queue delivers on main actor cleanly
+        let warmURL = AppConstants.DeepLink.todayTabURL
+        let warmDelivered = expectation(description: "Warm notification delivered on main thread")
+        bridge.setDeepLinkHandler { url in
+            XCTAssertTrue(Thread.isMainThread)
+            received.append(url)
+            warmDelivered.fulfill()
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            bridge.handleIncomingDeepLink(warmURL)
+        }
+
+        await fulfillment(of: [warmDelivered], timeout: 2.0)
+        XCTAssertEqual(received, [coldURL, warmURL])
+        bridge.resetForTesting()
+    }
 }
