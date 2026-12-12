@@ -145,4 +145,35 @@ final class ClubAndAffiliateTests: XCTestCase {
         XCTAssertTrue(ClubAccessPolicy.canCreateClub(isPro: true, joinedClubCount: 5))
         XCTAssertTrue(ClubAccessPolicy.canJoinClub(isPro: true, alreadyMember: false, joinedClubCount: 5))
     }
+
+    func testCreateClubAddsExactlyOneCircleAndOperationInProgressErrorDescription() async throws {
+        let service = FajrClubService(supabaseURL: nil, supabaseAnonKey: nil)
+        try await service.deleteMyClubData()
+
+        let created = try await service.createClub(
+            name: "Dawn Roommates",
+            campusOrMasjid: "Chapel Hill",
+            displayName: "Fayadh"
+        )
+        XCTAssertEqual(service.joinedClubs.count, 1)
+        XCTAssertEqual(service.joinedClubs.first?.id, created.id)
+        XCTAssertEqual(service.joinedClubs.first?.code, created.code)
+        XCTAssertFalse(ClubServiceError.operationInProgress.localizedDescription.isEmpty)
+
+        try await service.deleteMyClubData()
+    }
+
+    func testNudgeMessageBuilderPersonalizesFirstNameAndCircle() {
+        let personalized = ClubInviteMessageBuilder.nudgeMessage(
+            friendName: "Bilal Ahmed",
+            clubName: "UNC Fajr Circle"
+        )
+        XCTAssertTrue(personalized.contains("Assalamu alaikum Bilal!"))
+        XCTAssertTrue(personalized.contains("UNC Fajr Circle"))
+        XCTAssertFalse(personalized.contains("—"))
+
+        let fallback = ClubInviteMessageBuilder.nudgeMessage(friendName: "   ", clubName: "")
+        XCTAssertTrue(fallback.contains("Assalamu alaikum!"))
+        XCTAssertTrue(fallback.contains("FajrClub"))
+    }
 }
