@@ -219,8 +219,10 @@ public struct ClubView: View {
                     )
                 }
             }
+            .padding(.horizontal, 18)
             .padding(.vertical, 2)
         }
+        .padding(.horizontal, -18)
     }
 
     private func feedbackBanner(message: String) -> some View {
