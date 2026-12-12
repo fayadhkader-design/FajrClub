@@ -506,41 +506,143 @@ public struct ClubView: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(sortedMembers.enumerated()), id: \.element.id) { index, member in
-                    let awake = member.isAwakeToday(todayISO: todayISO)
-                    HStack(spacing: 10) {
-                        Text(member.displayName)
-                            .font(.subheadline.weight(member.isCurrentUser ? .semibold : .regular))
-                            .foregroundStyle(FajrTheme.textPrimary)
+                    circleMemberRow(member, in: club)
 
-                        if member.isCurrentUser {
-                            Text("You")
-                                .font(.caption)
+                    if index < sortedMembers.count - 1 || club.members.count == 1 {
+                        FajrHairline(leadingInset: 68)
+                    }
+                }
+
+                if club.members.count == 1 {
+                    Button {
+                        HapticEngine.light()
+                        inviteContacts(to: club)
+                    } label: {
+                        HStack(spacing: 12) {
+                            ZStack {
+                                Circle()
+                                    .stroke(FajrTheme.accent.opacity(0.45), style: StrokeStyle(lineWidth: 1.25, dash: [4, 3]))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: "plus")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(FajrTheme.accent)
+                            }
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Invite friends to \(club.name)")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(FajrTheme.textPrimary)
+                                Text("Share code \(club.code) or pick from Contacts")
+                                    .font(.caption)
+                                    .foregroundStyle(FajrTheme.textSecondary)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(FajrTheme.textTertiary)
                         }
-
-                        Spacer()
-
-                        if awake {
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(FajrTheme.sage)
-                        }
-
-                        Text("\(member.currentStreak)d")
-                            .font(.subheadline.weight(.medium).monospacedDigit())
-                            .foregroundStyle(FajrTheme.accent)
-                            .frame(minWidth: 32, alignment: .trailing)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-
-                    if index < sortedMembers.count - 1 {
-                        FajrHairline(leadingInset: 16)
-                    }
+                    .buttonStyle(.plain)
                 }
             }
             .fajrGroup()
         }
+    }
+
+    private func circleMemberRow(_ member: ClubMember, in club: FajrClubGroup) -> some View {
+        let awake = member.isAwakeToday(todayISO: todayISO)
+
+        return HStack(spacing: 12) {
+            // Avatar with witnessed dawn ring
+            ZStack(alignment: .bottomTrailing) {
+                ZStack {
+                    Circle()
+                        .fill(awake ? FajrTheme.sage.opacity(0.14) : FajrTheme.surfaceElevated)
+                        .frame(width: 40, height: 40)
+                    Circle()
+                        .stroke(awake ? FajrTheme.sage : FajrTheme.border, lineWidth: awake ? 1.75 : 0.75)
+                        .frame(width: 40, height: 40)
+                    Text(initials(for: member.displayName))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(awake ? FajrTheme.sage : FajrTheme.textSecondary)
+                }
+
+                if awake {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(FajrTheme.sage)
+                        .background(
+                            Circle()
+                                .fill(FajrTheme.surface)
+                                .frame(width: 14, height: 14)
+                        )
+                        .offset(x: 2, y: 2)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(member.displayName)
+                        .font(.subheadline.weight(member.isCurrentUser ? .semibold : .medium))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                        .lineLimit(1)
+
+                    if member.isCurrentUser {
+                        Text("You")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(FajrTheme.textTertiary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(FajrTheme.surfaceElevated)
+                            )
+                    }
+                }
+
+                Text(awake ? "Awake for Fajr" : "Waiting for check-in")
+                    .font(.caption)
+                    .foregroundStyle(awake ? FajrTheme.sage : FajrTheme.textTertiary)
+            }
+
+            Spacer(minLength: 6)
+
+            if !awake && !member.isCurrentUser {
+                Button {
+                    HapticEngine.light()
+                    nudgeMember(member, in: club)
+                } label: {
+                    Text("Nudge")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(FajrTheme.accent.opacity(0.11))
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Nudge \(member.displayName) for Fajr")
+            }
+
+            HStack(spacing: 3) {
+                Image(systemName: member.currentStreak > 0 ? "flame.fill" : "flame")
+                    .font(.caption2)
+                    .foregroundStyle(member.currentStreak > 0 ? FajrTheme.accent : FajrTheme.textTertiary)
+                Text("\(member.currentStreak)d")
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(member.currentStreak > 0 ? FajrTheme.textPrimary : FajrTheme.textTertiary)
+            }
+            .frame(minWidth: 42, alignment: .trailing)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     private var emptyClubState: some View {
@@ -795,6 +897,31 @@ public struct ClubView: View {
             feedbackIsError = true
             feedbackMessage = error.localizedDescription
             HapticEngine.warning()
+        }
+    }
+
+    private func nudgeMember(_ member: ClubMember, in club: FajrClubGroup) {
+        let message = ClubInviteMessageBuilder.nudgeMessage(
+            friendName: member.displayName,
+            clubName: club.name
+        )
+        contactInvitePresenter.startInvite(messageBody: message) { outcome in
+            switch outcome {
+            case .sent:
+                feedbackIsError = false
+                feedbackMessage = "Sent a Fajr nudge for \(firstWord(member.displayName))."
+                HapticEngine.success()
+            case .copiedFallback:
+                feedbackIsError = false
+                feedbackMessage = "Fajr nudge copied. Paste in Messages to send."
+                HapticEngine.light()
+            case .failed(let reason):
+                feedbackIsError = true
+                feedbackMessage = reason
+                HapticEngine.warning()
+            case .cancelled:
+                break
+            }
         }
     }
 
