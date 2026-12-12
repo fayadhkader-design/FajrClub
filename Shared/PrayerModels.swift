@@ -414,33 +414,37 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
 }
 
 public enum AlarmTone: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
-    case systemDefault
+    case fajrAdhan
     case dawnHorizon
     case fajrBell
+    case systemDefault
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .systemDefault: "Default"
+        case .fajrAdhan: "Adhan"
         case .dawnHorizon: "Dawn Chime"
         case .fajrBell: "Morning Bell"
+        case .systemDefault: "Default"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .systemDefault: "Standard iOS alarm sound"
+        case .fajrAdhan: "Authentic masjid call to prayer"
         case .dawnHorizon: "Soft ascending chime"
         case .fajrBell: "Clear bell for heavy sleepers"
+        case .systemDefault: "Standard iOS alarm sound"
         }
     }
 
     public var bundledResourceName: String? {
         switch self {
-        case .systemDefault: nil
+        case .fajrAdhan: "fajr_adhan.caf"
         case .dawnHorizon: "dawn_horizon.caf"
         case .fajrBell: "fajr_bell.caf"
+        case .systemDefault: nil
         }
     }
 }

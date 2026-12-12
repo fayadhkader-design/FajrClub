@@ -42,6 +42,7 @@
 		8B83ACD4C17B23935AF4798F /* PrivacyInfo.xcprivacy */ = {isa = PBXBuildFile; fileRef = C767D933B8BC5BB3DF2192F0 /* PrivacyInfo.xcprivacy */; };
 		7FA2480529FEAEB08B09557F /* dawn_horizon.caf */ = {isa = PBXBuildFile; fileRef = 88C3803ACD0E1A4B8A5AE9DB /* dawn_horizon.caf */; };
 		0BD325EFB5293AB975C2EBA6 /* fajr_bell.caf */ = {isa = PBXBuildFile; fileRef = AC8BC6E0A43BBCF242647E13 /* fajr_bell.caf */; };
+		F1A2B3C4D5E60718293A4B5C /* fajr_adhan.caf */ = {isa = PBXBuildFile; fileRef = F2B3C4D5E6F708192A3B4C5D /* fajr_adhan.caf */; };
 		2A91CE88562831E429C09558 /* FajrClubWidgets.appex */ = {isa = PBXBuildFile; fileRef = F975ECAEB7FFB287B399AB19 /* FajrClubWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1175B5186A4C24ADE484E41E /* AppConstants.swift */ = {isa = PBXBuildFile; fileRef = C84C7FE805193B5ADA91FB2F /* AppConstants.swift */; };
 		7CC9C34885D3103CDEBB2A86 /* FajrActivityAttributes.swift */ = {isa = PBXBuildFile; fileRef = E05635B2E91FAAE6E3A10C1F /* FajrActivityAttributes.swift */; };
@@ -167,6 +168,7 @@
 		C767D933B8BC5BB3DF2192F0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = "PrivacyInfo.xcprivacy"; path = "FajrClub/Resources/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
 		88C3803ACD0E1A4B8A5AE9DB /* dawn_horizon.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; name = "dawn_horizon.caf"; path = "FajrClub/Resources/Sounds/dawn_horizon.caf"; sourceTree = SOURCE_ROOT; };
 		AC8BC6E0A43BBCF242647E13 /* fajr_bell.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; name = "fajr_bell.caf"; path = "FajrClub/Resources/Sounds/fajr_bell.caf"; sourceTree = SOURCE_ROOT; };
+		F2B3C4D5E6F708192A3B4C5D /* fajr_adhan.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; name = "fajr_adhan.caf"; path = "FajrClub/Resources/Sounds/fajr_adhan.caf"; sourceTree = SOURCE_ROOT; };
 		7270C920FCB61FB787141D22 /* DeviceActivityMonitorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DeviceActivityMonitorExtension.swift"; path = "FajrClubMonitor/DeviceActivityMonitorExtension.swift"; sourceTree = SOURCE_ROOT; };
 		508BBFD8B9EDDED765972AB6 /* FajrClubMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "FajrClubMonitor.entitlements"; path = "FajrClubMonitor/FajrClubMonitor.entitlements"; sourceTree = SOURCE_ROOT; };
 		5A4E4555C337504D973B5145 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "FajrClubMonitor/Info.plist"; sourceTree = SOURCE_ROOT; };
@@ -442,6 +444,7 @@
 			children = (
 				88C3803ACD0E1A4B8A5AE9DB /* dawn_horizon.caf */,
 				AC8BC6E0A43BBCF242647E13 /* fajr_bell.caf */,
+				F2B3C4D5E6F708192A3B4C5D /* fajr_adhan.caf */,
 			);
 			name = Sounds;
 			sourceTree = "<group>";
@@ -705,6 +708,7 @@
 				8B83ACD4C17B23935AF4798F,
 				7FA2480529FEAEB08B09557F,
 				0BD325EFB5293AB975C2EBA6,
+				F1A2B3C4D5E60718293A4B5C,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
