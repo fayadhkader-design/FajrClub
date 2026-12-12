@@ -43,20 +43,29 @@ public struct ClubView: View {
         SharedAlarmStateStore.isoDayString()
     }
 
+    private var activeClub: FajrClubGroup? {
+        let clubs = appState.clubService.joinedClubs
+        if let selectedClubID, let match = clubs.first(where: { $0.id == selectedClubID }) {
+            return match
+        }
+        return clubs.first
+    }
+
     public var body: some View {
         ZStack {
             FajrDawnCanvas()
 
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 22) {
-                    joinClubSection
+                VStack(alignment: .leading, spacing: 20) {
+                    if let feedbackMessage {
+                        feedbackBanner(message: feedbackMessage)
+                    }
 
-                    if appState.clubService.joinedClubs.isEmpty {
-                        emptyClubState
+                    if let club = activeClub {
+                        circleSwitcherBar
+                        clubSection(club)
                     } else {
-                        ForEach(appState.clubService.joinedClubs) { club in
-                            clubSection(club)
-                        }
+                        emptyClubState
                     }
 
                     Text("MSA and creator partner codes share 20% of net Pro proceeds.")
@@ -64,7 +73,8 @@ public struct ClubView: View {
                         .foregroundStyle(FajrTheme.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
@@ -78,24 +88,30 @@ public struct ClubView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    HapticEngine.light()
-                    if !ClubAccessPolicy.canCreateClub(
-                        isPro: appState.subscriptionService.isPro,
-                        joinedClubCount: appState.clubService.joinedClubs.count
-                    ) {
-                        appState.presentPaywall(headline: "Create and join multiple Fajr clubs.")
-                    } else {
-                        showCreateSheet = true
+                Menu {
+                    Button {
+                        handleCreateCircleTap()
+                    } label: {
+                        Label("Create a Circle", systemImage: "plus.circle")
+                    }
+
+                    Button {
+                        handleJoinCircleTap()
+                    } label: {
+                        Label("Join with Code", systemImage: "person.badge.key")
                     }
                 } label: {
                     Image(systemName: "plus")
+                        .font(.body.weight(.medium))
                 }
-                .accessibilityLabel("Create Club")
+                .accessibilityLabel("Create or join a circle")
             }
         }
         .sheet(isPresented: $showCreateSheet) {
             createClubSheet
+        }
+        .sheet(isPresented: $showJoinSheet) {
+            joinClubSheet
         }
         .sheet(item: $clubForShareCard) { club in
             ClubShareCardSheet(
@@ -105,13 +121,13 @@ public struct ClubView: View {
             )
         }
         .alert(
-            "Leave \(clubPendingLeave?.name ?? "Club")?",
+            "Leave \(clubPendingLeave?.name ?? "Circle")?",
             isPresented: Binding(
                 get: { clubPendingLeave != nil },
                 set: { if !$0 { clubPendingLeave = nil } }
             )
         ) {
-            Button("Leave Club", role: .destructive) {
+            Button("Leave Circle", role: .destructive) {
                 if let target = clubPendingLeave {
                     clubPendingLeave = nil
                     Task { await leaveClub(target) }
@@ -121,63 +137,168 @@ public struct ClubView: View {
                 clubPendingLeave = nil
             }
         } message: {
-            Text("Your check-ins and membership for this club will be removed. You can rejoin anytime with its invite code.")
+            Text("Your check-ins and membership for this circle will be removed. You can rejoin anytime with its invite code.")
+        }
+        .onChange(of: appState.clubService.joinedClubs) { _, clubs in
+            if let current = selectedClubID, !clubs.contains(where: { $0.id == current }) {
+                selectedClubID = clubs.first?.id
+            } else if selectedClubID == nil {
+                selectedClubID = clubs.first?.id
+            }
         }
     }
 
-    // MARK: - Join by Code
+    // MARK: - Circle Switcher & Inline Feedback
 
-    private var joinClubSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            FajrSectionTitle("Join with a code")
+    private var circleSwitcherBar: some View {
+        let clubs = appState.clubService.joinedClubs
+        let currentID = activeClub?.id
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    TextField("6-character code", text: $joinCodeInput)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(FajrType.code)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 11)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(clubs) { club in
+                    let isSelected = club.id == currentID
+                    let awakeCount = club.awakeCount(todayISO: todayISO)
+                    Button {
+                        HapticEngine.selection()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                            selectedClubID = club.id
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(club.name)
+                                .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                                .lineLimit(1)
+                            Text("\(awakeCount)/\(club.members.count)")
+                                .font(.caption.weight(.medium).monospacedDigit())
+                                .foregroundStyle(
+                                    isSelected
+                                        ? FajrTheme.onAccent.opacity(0.85)
+                                        : FajrTheme.textTertiary
+                                )
+                        }
+                        .foregroundStyle(isSelected ? FajrTheme.onAccent : FajrTheme.textPrimary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(FajrTheme.surfaceElevated)
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? FajrTheme.accent : FajrTheme.surface)
                         )
-                        .foregroundStyle(FajrTheme.textPrimary)
-
-                    Button("Join") {
-                        Task { await submitJoin(code: joinCodeInput) }
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .stroke(isSelected ? Color.clear : FajrTheme.border, lineWidth: 0.75)
+                        )
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(FajrTheme.onAccent)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 11)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(FajrTheme.accent)
-                    )
-                    .disabled(joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .opacity(joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+                    .buttonStyle(.plain)
                 }
 
-                if let feedbackMessage {
-                    HStack(spacing: 10) {
-                        Text(feedbackMessage)
-                            .font(.footnote)
-                            .foregroundStyle(feedbackIsError ? FajrTheme.destructive : FajrTheme.sage)
-                        Spacer()
-                        if let created = recentlyCreatedClub, !feedbackIsError {
-                            Button("Invite Contacts") {
-                                inviteContacts(to: created)
-                            }
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(FajrTheme.accent)
-                        }
+                Menu {
+                    Button {
+                        handleCreateCircleTap()
+                    } label: {
+                        Label("Create a Circle", systemImage: "plus.circle")
                     }
+                    Button {
+                        handleJoinCircleTap()
+                    } label: {
+                        Label("Join with Code", systemImage: "person.badge.key")
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.caption.weight(.semibold))
+                        Text("Add")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(FajrTheme.textSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(FajrTheme.surfaceElevated)
+                    )
                 }
             }
-            .padding(14)
-            .fajrGroup()
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func feedbackBanner(message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: feedbackIsError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(feedbackIsError ? FajrTheme.destructive : FajrTheme.sage)
+
+            Text(message)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(FajrTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 4)
+
+            if let created = recentlyCreatedClub, !feedbackIsError {
+                Button("Invite") {
+                    inviteContacts(to: created)
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(FajrTheme.accent)
+            }
+
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    feedbackMessage = nil
+                    recentlyCreatedClub = nil
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(FajrTheme.textTertiary)
+                    .padding(4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss message")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(FajrTheme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(
+                    (feedbackIsError ? FajrTheme.destructive : FajrTheme.sage).opacity(0.28),
+                    lineWidth: 0.75
+                )
+        )
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func handleCreateCircleTap() {
+        HapticEngine.light()
+        feedbackMessage = nil
+        if !ClubAccessPolicy.canCreateClub(
+            isPro: appState.subscriptionService.isPro,
+            joinedClubCount: appState.clubService.joinedClubs.count
+        ) {
+            appState.presentPaywall(headline: "Create and join multiple Fajr circles.")
+        } else {
+            showCreateSheet = true
+        }
+    }
+
+    private func handleJoinCircleTap() {
+        HapticEngine.light()
+        feedbackMessage = nil
+        if !ClubAccessPolicy.canJoinClub(
+            isPro: appState.subscriptionService.isPro,
+            alreadyMember: false,
+            joinedClubCount: appState.clubService.joinedClubs.count
+        ) {
+            appState.presentPaywall(headline: "Join and create multiple Fajr circles.")
+        } else {
+            joinCodeInput = ""
+            showJoinSheet = true
         }
     }
 
@@ -443,6 +564,64 @@ public struct ClubView: View {
             }
             .interactiveDismissDisabled(isCreatingClub)
         }
+        .presentationDetents([.medium])
+    }
+
+    private var joinClubSheet: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("6-character code (e.g. UNCMSA)", text: $joinCodeInput)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(FajrType.code)
+                        .listRowBackground(FajrTheme.surface)
+                } footer: {
+                    Text("Ask a friend, family member, or MSA organizer for their 6-character circle code.")
+                }
+
+                if let feedbackMessage, feedbackIsError {
+                    Section {
+                        Text(feedbackMessage)
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.destructive)
+                            .listRowBackground(FajrTheme.surface)
+                    }
+                }
+
+                Section {
+                    Button {
+                        Task { await submitJoin(code: joinCodeInput) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isJoiningClub {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(FajrTheme.accent)
+                            }
+                            Text(isJoiningClub ? "Joining..." : "Join Circle")
+                        }
+                        .frame(maxWidth: .infinity)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
+                    }
+                    .disabled(isJoiningClub || joinCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .listRowBackground(FajrTheme.surface)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(FajrDawnCanvas())
+            .navigationTitle("Join Circle")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showJoinSheet = false }
+                        .disabled(isJoiningClub)
+                }
+            }
+            .interactiveDismissDisabled(isJoiningClub)
+        }
+        .presentationDetents([.medium])
     }
 
     // MARK: - Helpers
