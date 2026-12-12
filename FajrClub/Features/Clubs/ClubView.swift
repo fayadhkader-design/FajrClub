@@ -646,29 +646,91 @@ public struct ClubView: View {
     }
 
     private var emptyClubState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "person.2")
-                .font(.title)
-                .foregroundStyle(FajrTheme.textTertiary)
-            Text("No Clubs Yet")
-                .font(.headline)
-                .foregroundStyle(FajrTheme.textPrimary)
-            Text("Join or create 1 private Fajr circle for free. Enter a 6-character code above, or tap + to start one for friends, family, or your MSA.")
-                .font(.footnote)
-                .foregroundStyle(FajrTheme.textSecondary)
-                .multilineTextAlignment(.center)
+        VStack(spacing: 24) {
+            // Minimal Dawn Circle emblem (pure geometry, zero clutter)
+            HStack(spacing: -12) {
+                Circle()
+                    .fill(FajrTheme.surfaceElevated)
+                    .frame(width: 48, height: 48)
+                    .overlay(
+                        Circle()
+                            .stroke(FajrTheme.canvas, lineWidth: 3)
+                    )
+                    .overlay(
+                        Circle()
+                            .stroke(FajrTheme.border, lineWidth: 0.75)
+                    )
+
+                ZStack {
+                    Circle()
+                        .fill(FajrTheme.accent.opacity(0.14))
+                        .frame(width: 60, height: 60)
+                    Circle()
+                        .stroke(FajrTheme.canvas, lineWidth: 3)
+                        .frame(width: 60, height: 60)
+                    Circle()
+                        .stroke(FajrTheme.accent, lineWidth: 1.5)
+                        .frame(width: 60, height: 60)
+                    Image(systemName: "sunrise")
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(FajrTheme.accent)
+                }
+                .zIndex(1)
+
+                Circle()
+                    .fill(FajrTheme.sage.opacity(0.14))
+                    .frame(width: 48, height: 48)
+                    .overlay(
+                        Circle()
+                            .stroke(FajrTheme.canvas, lineWidth: 3)
+                    )
+                    .overlay(
+                        Circle()
+                            .stroke(FajrTheme.sage.opacity(0.5), lineWidth: 1)
+                    )
+            }
+            .padding(.top, 28)
+
+            VStack(spacing: 8) {
+                Text("Wake up together.")
+                    .font(FajrType.editorialLarge)
+                    .foregroundStyle(FajrTheme.textPrimary)
+
+                Text("Start a private Fajr circle with friends, family, or your MSA. One quiet check-in each dawn, zero chat clutter. Your first circle is free.")
+                    .font(.subheadline)
+                    .foregroundStyle(FajrTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
+            }
+
+            VStack(spacing: 10) {
+                Button {
+                    handleCreateCircleTap()
+                } label: {
+                    Text("Create a Circle")
+                }
+                .buttonStyle(FajrPrimaryButtonStyle())
+
+                Button {
+                    handleJoinCircleTap()
+                } label: {
+                    Text("Join with a Code")
+                }
+                .buttonStyle(FajrSecondaryButtonStyle())
+            }
+            .padding(.top, 4)
         }
-        .padding(.vertical, 28)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 6)
+        .padding(.bottom, 16)
         .frame(maxWidth: .infinity)
-        .fajrGroup()
     }
 
     private var createClubSheet: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Club Name", text: $newClubName)
+                    TextField("Circle Name", text: $newClubName)
                         .listRowBackground(FajrTheme.surface)
                     TextField("Campus or Masjid (Optional)", text: $newClubCampus)
                         .listRowBackground(FajrTheme.surface)
