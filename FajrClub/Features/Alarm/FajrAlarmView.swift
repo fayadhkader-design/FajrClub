@@ -111,10 +111,12 @@ public struct FajrAlarmView: View {
                     Task {
                         await appState.alarmService.scheduleFiveSecondTestAlarm(
                             mission: effectiveMission,
-                            failsafeEnabled: appState.preferences.failsafeReRingEnabled && isPro,
+                            failsafeEnabled: effectiveMission != .none && appState.preferences.failsafeReRingEnabled && isPro,
                             tone: appState.preferences.alarmTone
                         ) {
-                            appState.openWakeMission(mission: effectiveMission)
+                            if effectiveMission != .none {
+                                appState.openWakeMission(mission: effectiveMission)
+                            }
                         }
                     }
                 }
@@ -406,15 +408,17 @@ private struct WakeMissionSettingsView: View {
                     .listRowBackground(FajrTheme.surface)
                 }
 
-                Button {
-                    HapticEngine.light()
-                    let mission = (prefs.wakeMission.isPro && !isPro) ? .tapAwake : prefs.wakeMission
-                    appState.openWakeMission(mission: mission)
-                } label: {
-                    Label("Preview Wake Mission", systemImage: "eye")
-                        .foregroundStyle(FajrTheme.accent)
+                if prefs.wakeMission != .none {
+                    Button {
+                        HapticEngine.light()
+                        let mission = (prefs.wakeMission.isPro && !isPro) ? .tapAwake : prefs.wakeMission
+                        appState.openWakeMission(mission: mission)
+                    } label: {
+                        Label("Preview Wake Mission", systemImage: "eye")
+                            .foregroundStyle(FajrTheme.accent)
+                    }
+                    .listRowBackground(FajrTheme.surface)
                 }
-                .listRowBackground(FajrTheme.surface)
             } header: {
                 Text("Mission Type")
             }

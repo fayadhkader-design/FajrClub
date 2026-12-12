@@ -107,7 +107,7 @@ public struct WakeMissionSheet: View {
                 Spacer(minLength: 8)
 
                 switch mission {
-                case .tapAwake:
+                case .none, .tapAwake:
                     tapAwakeBody
                 case .morningDhikr:
                     morningDhikrBody
