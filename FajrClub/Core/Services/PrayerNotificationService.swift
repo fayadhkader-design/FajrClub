@@ -1,6 +1,118 @@
 import Foundation
 import Observation
-import UserNotifications
+@preconcurrency import UserNotifications
+
+/// Thread-safe singleton Objective-C delegate for `UNUserNotificationCenter`.
+///
+/// Uses the classic completion-handler delegate methods instead of Swift 6's `nonisolated async`
+/// overloads so UIKit's completion callbacks are guaranteed to execute on the main thread
+/// (avoiding `_dispatch_assert_queue_fail` crashes when tapping any notification banner).
+/// Also buffers deep-link URLs delivered during cold launch before SwiftUI attaches a handler.
+public final class NotificationCenterDelegateBridge: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    public static let shared = NotificationCenterDelegateBridge()
+
+    private let lock = NSLock()
+    private var pendingDeepLinkURL: URL?
+    private var deepLinkHandler: (@MainActor @Sendable (URL) -> Void)?
+
+    private override init() {
+        super.init()
+    }
+
+    /// Installs this bridge as `UNUserNotificationCenter.current().delegate`.
+    /// Call synchronously in `UIApplicationDelegate.application(_:didFinishLaunchingWithOptions:)`.
+    public func install() {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    @MainActor
+    public func setDeepLinkHandler(_ handler: (@MainActor @Sendable (URL) -> Void)?) {
+        let buffered: URL?
+        lock.lock()
+        deepLinkHandler = handler
+        buffered = handler != nil ? pendingDeepLinkURL : nil
+        if buffered != nil {
+            pendingDeepLinkURL = nil
+        }
+        lock.unlock()
+
+        if let buffered, let handler {
+            Task { @MainActor in
+                handler(buffered)
+            }
+        }
+    }
+
+    /// Delivers or buffers a deep-link URL safely onto the main actor.
+    public func handleIncomingDeepLink(_ url: URL) {
+        let handler: (@MainActor @Sendable (URL) -> Void)?
+        lock.lock()
+        handler = deepLinkHandler
+        if handler == nil {
+            pendingDeepLinkURL = url
+        }
+        lock.unlock()
+
+        guard let handler else { return }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                handler(url)
+            }
+        } else {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    handler(url)
+                }
+            }
+        }
+    }
+
+    /// Test helper to reset buffered state cleanly between unit test cases.
+    public func resetForTesting() {
+        lock.lock()
+        pendingDeepLinkURL = nil
+        deepLinkHandler = nil
+        lock.unlock()
+    }
+
+    public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        nonisolated(unsafe) let finish = completionHandler
+        if Thread.isMainThread {
+            finish([.banner, .list, .sound])
+        } else {
+            DispatchQueue.main.async {
+                finish([.banner, .list, .sound])
+            }
+        }
+    }
+
+    public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let rawURL = response.notification.request.content.userInfo["deepLink"] as? String
+        let parsedURL = rawURL.flatMap(URL.init(string:))
+        nonisolated(unsafe) let finish = completionHandler
+
+        let deliverAndComplete: @Sendable () -> Void = {
+            if let parsedURL {
+                self.handleIncomingDeepLink(parsedURL)
+            }
+            finish()
+        }
+
+        if Thread.isMainThread {
+            deliverAndComplete()
+        } else {
+            DispatchQueue.main.async(execute: deliverAndComplete)
+        }
+    }
+}
 
 /// Manages local prayer reminders, pre-Adhan lead alerts, Fajr-before-Sunrise Last Call,
 /// Bedtime wind-down nudges, Friday Jumu'ah, Sunnah fast reminders, and the Focus Shield
@@ -11,9 +123,15 @@ public final class PrayerNotificationService: NSObject {
     public private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     public private(set) var scheduledCount: Int = 0
 
-    public var onDeepLinkTapped: ((URL) -> Void)?
+    public var onDeepLinkTapped: (@MainActor @Sendable (URL) -> Void)? {
+        didSet {
+            guard registersAsDelegate else { return }
+            NotificationCenterDelegateBridge.shared.setDeepLinkHandler(onDeepLinkTapped)
+        }
+    }
 
     private let center = UNUserNotificationCenter.current()
+    private let registersAsDelegate: Bool
     private let managedPrefixes = [
         "fajrclub.reminder.",
         "fajrclub.preadhan.",
@@ -23,9 +141,12 @@ public final class PrayerNotificationService: NSObject {
         "fajrclub.sunnahfast."
     ]
 
-    public override init() {
+    public init(registerAsDelegate: Bool = true) {
+        self.registersAsDelegate = registerAsDelegate
         super.init()
-        center.delegate = self
+        if registerAsDelegate {
+            NotificationCenterDelegateBridge.shared.install()
+        }
         Task { await refreshAuthorizationStatus() }
     }
 
@@ -241,27 +362,5 @@ public final class PrayerNotificationService: NSObject {
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
         return (try? await center.add(request)) != nil
-    }
-}
-
-extension PrayerNotificationService: UNUserNotificationCenterDelegate {
-    nonisolated public func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
-    }
-
-    nonisolated public func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        let userInfo = response.notification.request.content.userInfo
-        if let rawURL = userInfo["deepLink"] as? String,
-           let url = URL(string: rawURL) {
-            await MainActor.run {
-                self.onDeepLinkTapped?(url)
-            }
-        }
     }
 }

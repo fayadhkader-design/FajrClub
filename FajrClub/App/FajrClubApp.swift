@@ -1,9 +1,23 @@
 import BackgroundTasks
 import SwiftData
 import SwiftUI
+import UIKit
+
+/// Ensures `UNUserNotificationCenter.current().delegate` is installed synchronously before
+/// `didFinishLaunchingWithOptions` returns so cold-launch notification taps never drop or crash.
+public final class FajrClubAppDelegate: NSObject, UIApplicationDelegate {
+    public func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        NotificationCenterDelegateBridge.shared.install()
+        return true
+    }
+}
 
 @main
 public struct FajrClubApp: App {
+    @UIApplicationDelegateAdaptor(FajrClubAppDelegate.self) private var appDelegate
     @State private var appState = AppState()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -82,7 +96,7 @@ public struct FajrClubApp: App {
                 isPro: isPro
             )
 
-            let notificationService = PrayerNotificationService()
+            let notificationService = PrayerNotificationService(registerAsDelegate: false)
             await notificationService.syncPrayerReminders(
                 engine: engine,
                 location: location,
