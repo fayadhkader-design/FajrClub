@@ -138,4 +138,82 @@ final class AlarmAndSnapshotTests: XCTestCase {
         XCTAssertGreaterThan(hoursAhead, 0.5)
         XCTAssertLessThan(hoursAhead, 6.0)
     }
+
+    func testFailsafeWindowBlocksMiddayOrWrongDayReRings() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let fajrMorning = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 6, minute: 0))!
+        let validUntil = fajrMorning.addingTimeInterval(75 * 60).timeIntervalSince1970 // 7:15 AM
+        let dayISO = SharedAlarmStateStore.isoDayString(for: fajrMorning)
+
+        // 6:05 AM on Fajr day -> allowed
+        let at605AM = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 6, minute: 5))!
+        XCTAssertTrue(
+            AlarmStoppedFailsafeIntent.isWithinFailsafeWindow(
+                now: at605AM,
+                validUntilEpoch: validUntil,
+                prayerDateISO: dayISO
+            )
+        )
+
+        // 12:08 PM (Dhuhr) -> strictly blocked!
+        let atNoon = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 12, minute: 8))!
+        XCTAssertFalse(
+            AlarmStoppedFailsafeIntent.isWithinFailsafeWindow(
+                now: atNoon,
+                validUntilEpoch: validUntil,
+                prayerDateISO: dayISO
+            )
+        )
+
+        // Next day morning -> strictly blocked!
+        let nextDay = cal.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 6, minute: 5))!
+        XCTAssertFalse(
+            AlarmStoppedFailsafeIntent.isWithinFailsafeWindow(
+                now: nextDay,
+                validUntilEpoch: validUntil,
+                prayerDateISO: dayISO
+            )
+        )
+
+        // Missing/zero expiration -> strictly blocked!
+        XCTAssertFalse(
+            AlarmStoppedFailsafeIntent.isWithinFailsafeWindow(
+                now: at605AM,
+                validUntilEpoch: 0,
+                prayerDateISO: dayISO
+            )
+        )
+    }
+
+    func testPendingMissionTriggerExpiresBeforeMidday() {
+        SharedAlarmStateStore.pendingMissionTrigger = true
+        let triggeredAt = SharedAlarmStateStore.pendingMissionTriggeredAt ?? .now
+
+        // 10 minutes after trigger -> fresh
+        XCTAssertTrue(
+            SharedAlarmStateStore.hasFreshPendingMissionTrigger(
+                now: triggeredAt.addingTimeInterval(10 * 60)
+            )
+        )
+
+        // 6 hours later (e.g. 6 AM -> 12 PM Dhuhr tap) -> expired
+        XCTAssertFalse(
+            SharedAlarmStateStore.hasFreshPendingMissionTrigger(
+                now: triggeredAt.addingTimeInterval(6 * 3600)
+            )
+        )
+
+        SharedAlarmStateStore.pendingMissionTrigger = false
+        XCTAssertFalse(SharedAlarmStateStore.hasFreshPendingMissionTrigger())
+    }
+
+    func testOnlyFajrRelatedAlarmsAttachWakeMission() {
+        XCTAssertTrue(FajrAlarmMetadata.Kind.fajr.usesWakeMission)
+        XCTAssertTrue(FajrAlarmMetadata.Kind.failsafeReRing.usesWakeMission)
+        XCTAssertTrue(FajrAlarmMetadata.Kind.testFiveSecond.usesWakeMission)
+        XCTAssertFalse(FajrAlarmMetadata.Kind.dailyPrayer.usesWakeMission)
+        XCTAssertFalse(FajrAlarmMetadata.Kind.suhoor.usesWakeMission)
+        XCTAssertFalse(FajrAlarmMetadata.Kind.tahajjud.usesWakeMission)
+    }
 }
