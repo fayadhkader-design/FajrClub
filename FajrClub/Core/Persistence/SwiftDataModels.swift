@@ -75,10 +75,57 @@ public final class DailyPrayerLog {
     }
 }
 
+public struct RecentFajrDay: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let weekdayInitial: String
+    public let isCompleted: Bool
+    public let isExcused: Bool
+    public let isToday: Bool
+
+    public init(
+        id: String,
+        weekdayInitial: String,
+        isCompleted: Bool,
+        isExcused: Bool,
+        isToday: Bool
+    ) {
+        self.id = id
+        self.weekdayInitial = weekdayInitial
+        self.isCompleted = isCompleted
+        self.isExcused = isExcused
+        self.isToday = isToday
+    }
+}
+
 /// Computes current & longest Fajr streaks from local SwiftData logs.
 /// Supports both Excused Mode (bridges days cleanly without incrementing or breaking)
 /// and Pro Weekly Freeze (forgives up to 1 single-day gap within the past 7 days).
 public enum StreakCalculator {
+    /// Returns the last 7 calendar days ending on `today` (oldest -> today) for Today's streak card.
+    public static func recentSevenDays(
+        logsByISO: [String: DailyPrayerLog],
+        today: Date = .now,
+        calendar: Calendar = .current
+    ) -> [RecentFajrDay] {
+        let weekdaySymbols = ["S", "M", "T", "W", "T", "F", "S"]
+        let startOfToday = calendar.startOfDay(for: today)
+
+        return (-6...0).compactMap { offset in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: startOfToday) else { return nil }
+            let iso = SharedAlarmStateStore.isoDayString(for: day)
+            let weekday = calendar.component(.weekday, from: day) // 1 = Sun ... 7 = Sat
+            let initial = weekdaySymbols[max(0, min(6, weekday - 1))]
+            let log = logsByISO[iso]
+            return RecentFajrDay(
+                id: iso,
+                weekdayInitial: initial,
+                isCompleted: log?.fajrCompleted ?? false,
+                isExcused: log?.isExcused ?? false,
+                isToday: offset == 0
+            )
+        }
+    }
+
     public static func currentFajrStreak(
         logsByISO: [String: DailyPrayerLog],
         today: Date = .now,
