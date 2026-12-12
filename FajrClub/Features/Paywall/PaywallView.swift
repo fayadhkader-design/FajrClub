@@ -120,6 +120,9 @@ public struct PaywallView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         headerSection
                         perksSection
+                        if let trialPlan = selectedPlanOption, trialPlan.hasSevenDayTrial {
+                            trialTimelineSection(plan: trialPlan)
+                        }
                         comparisonSection
                         planSelectorSection
                         partnerCodeSection
@@ -206,6 +209,85 @@ public struct PaywallView: View {
             }
         }
         .fajrGroup()
+    }
+
+    // MARK: - 7-Day Trial Transparency Timeline
+
+    private var selectedPlanOption: PaywallPlanOption? {
+        appState.subscriptionService.plans.first { $0.id == selectedPlanID }
+    }
+
+    private func trialTimelineSection(plan: PaywallPlanOption) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FajrSectionTitle("How Your 7-Day Free Trial Works")
+
+            VStack(alignment: .leading, spacing: 0) {
+                trialStepRow(
+                    icon: "lock.open.fill",
+                    tint: FajrTheme.accent,
+                    title: "Today · Instant Full Access",
+                    subtitle: "Every wake mission, unlimited Focus Shield apps, and Ramadan alarms unlock now. $0 charged today.",
+                    showConnectorBelow: true
+                )
+                trialStepRow(
+                    icon: "bell.badge.fill",
+                    tint: FajrTheme.accent,
+                    title: "Day 5 · Trial Reminder",
+                    subtitle: "We'll send you a local reminder 2 days before your trial ends so you are never surprised.",
+                    showConnectorBelow: true
+                )
+                trialStepRow(
+                    icon: "checkmark.seal.fill",
+                    tint: FajrTheme.sage,
+                    title: "Day 7 · Trial Ends",
+                    subtitle: "Your plan renews at \(plan.displayPrice) \(plan.billingPeriodLabel) unless canceled in Settings.",
+                    showConnectorBelow: false
+                )
+            }
+            .padding(16)
+            .fajrGroup()
+        }
+    }
+
+    private func trialStepRow(
+        icon: String,
+        tint: Color,
+        title: String,
+        subtitle: String,
+        showConnectorBelow: Bool
+    ) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 0) {
+                ZStack {
+                    Circle()
+                        .fill(tint.opacity(0.14))
+                        .frame(width: 30, height: 30)
+                    Image(systemName: icon)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(tint)
+                }
+
+                if showConnectorBelow {
+                    Rectangle()
+                        .fill(FajrTheme.separator)
+                        .frame(width: 1.5, height: 34)
+                        .padding(.vertical, 3)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(FajrTheme.textPrimary)
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, showConnectorBelow ? 14 : 0)
+
+            Spacer(minLength: 0)
+        }
     }
 
     // MARK: - Free vs. Pro Comparison
@@ -419,6 +501,12 @@ public struct PaywallView: View {
                     Task {
                         let success = await appState.subscriptionService.purchase(planID: selectedPlanID)
                         if success {
+                            if let plan = selectedPlan, plan.hasSevenDayTrial {
+                                await appState.notificationService.scheduleTrialDayFiveReminder(
+                                    renewalPrice: plan.displayPrice,
+                                    billingPeriod: plan.billingPeriodLabel
+                                )
+                            }
                             if let onContinueFree {
                                 onContinueFree()
                             } else {
