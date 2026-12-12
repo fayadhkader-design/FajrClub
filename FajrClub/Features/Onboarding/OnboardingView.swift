@@ -922,15 +922,29 @@ public struct OnboardingView: View {
             .fajrGroup()
 
             // Auto-configured highlights
+            let shield = appState.focusShieldService
+            let offsetValue: String = {
+                guard appState.preferences.fajrAlarmEnabled else { return "Off" }
+                let m = appState.preferences.fajrAlarmOffsetMinutes
+                if m == 0 { return "At Fajr" }
+                return m < 0 ? "\(abs(m)) min early" : "+\(m) min"
+            }()
+            let shieldValue: String = {
+                if shield.isAuthorized && !shield.selectionSummary.isEmpty && shield.config.salahWindowEnabled {
+                    return "\(shield.config.salahWindowMinutes)m · \(shield.selectionSummary.totalCount) \(shield.selectionSummary.totalCount == 1 ? "app" : "items")"
+                }
+                return "Set up anytime"
+            }()
+
             VStack(spacing: 0) {
-                planRow(title: "Alarm Sound", value: appState.preferences.alarmTone.displayName)
-                FajrHairline(leadingInset: 16)
                 planRow(
-                    title: "Alarm Offset",
-                    value: appState.preferences.fajrAlarmOffsetMinutes == 0
-                        ? "At Fajr"
-                        : "\(abs(appState.preferences.fajrAlarmOffsetMinutes)) min before"
+                    title: "Fajr Alarm",
+                    value: appState.preferences.fajrAlarmEnabled
+                        ? "\(appState.preferences.alarmTone.displayName) · \(offsetValue)"
+                        : "Off"
                 )
+                FajrHairline(leadingInset: 16)
+                planRow(title: "Focus Shield", value: shieldValue)
                 FajrHairline(leadingInset: 16)
                 planRow(
                     title: "Fajr Last Call",
@@ -952,10 +966,12 @@ public struct OnboardingView: View {
                 Task {
                     await appState.alarmService.scheduleFiveSecondTestAlarm(
                         mission: effectiveMission,
-                        failsafeEnabled: appState.preferences.failsafeReRingEnabled && appState.subscriptionService.isPro,
+                        failsafeEnabled: effectiveMission != .none && appState.preferences.failsafeReRingEnabled && appState.subscriptionService.isPro,
                         tone: appState.preferences.alarmTone
                     ) {
-                        appState.openWakeMission(mission: effectiveMission)
+                        if effectiveMission != .none {
+                            appState.openWakeMission(mission: effectiveMission)
+                        }
                     }
                 }
             } label: {
