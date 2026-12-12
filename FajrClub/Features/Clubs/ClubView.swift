@@ -25,6 +25,10 @@ public struct ClubView: View {
     @State private var feedbackMessage: String?
     @State private var feedbackIsError = false
     @State private var showCreateSheet = false
+    @State private var showJoinSheet = false
+    @State private var isCreatingClub = false
+    @State private var isJoiningClub = false
+    @State private var selectedClubID: UUID?
     @State private var newClubName = ""
     @State private var newClubCampus = ""
     @State private var copiedCode: String?
@@ -411,24 +415,33 @@ public struct ClubView: View {
                     Button {
                         Task { await createClub() }
                     } label: {
-                        Text("Create Club")
-                            .frame(maxWidth: .infinity)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(FajrTheme.accent)
+                        HStack(spacing: 8) {
+                            if isCreatingClub {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(FajrTheme.accent)
+                            }
+                            Text(isCreatingClub ? "Creating..." : "Create Circle")
+                        }
+                        .frame(maxWidth: .infinity)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
                     }
-                    .disabled(newClubName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isCreatingClub || newClubName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .listRowBackground(FajrTheme.surface)
                 }
             }
             .scrollContentBackground(.hidden)
             .background(FajrDawnCanvas())
-            .navigationTitle("New Club")
+            .navigationTitle("New Circle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { showCreateSheet = false }
+                        .disabled(isCreatingClub)
                 }
             }
+            .interactiveDismissDisabled(isCreatingClub)
         }
     }
 
@@ -445,6 +458,7 @@ public struct ClubView: View {
     }
 
     private func submitJoin(code: String) async {
+        guard !isJoiningClub else { return }
         let normalized = ClubCodeValidator.normalize(code)
         let alreadyMember = appState.clubService.joinedClubs.contains { $0.code == normalized }
         if !ClubAccessPolicy.canJoinClub(
@@ -452,14 +466,19 @@ public struct ClubView: View {
             alreadyMember: alreadyMember,
             joinedClubCount: appState.clubService.joinedClubs.count
         ) {
+            showJoinSheet = false
             appState.presentPaywall(headline: "Join and create multiple Fajr clubs.")
             return
         }
+        isJoiningClub = true
+        defer { isJoiningClub = false }
         do {
             let joined = try await appState.clubService.joinClub(
                 code: code,
                 displayName: appState.preferences.displayName
             )
+            selectedClubID = joined.id
+            showJoinSheet = false
             feedbackIsError = false
             feedbackMessage = "Joined \(joined.name)."
             joinCodeInput = ""
@@ -477,12 +496,24 @@ public struct ClubView: View {
     }
 
     private func createClub() async {
+        guard !isCreatingClub else { return }
+        if !ClubAccessPolicy.canCreateClub(
+            isPro: appState.subscriptionService.isPro,
+            joinedClubCount: appState.clubService.joinedClubs.count
+        ) {
+            showCreateSheet = false
+            appState.presentPaywall(headline: "Create and join multiple Fajr clubs.")
+            return
+        }
+        isCreatingClub = true
+        defer { isCreatingClub = false }
         do {
             let created = try await appState.clubService.createClub(
                 name: newClubName,
                 campusOrMasjid: newClubCampus,
                 displayName: appState.preferences.displayName
             )
+            selectedClubID = created.id
             newClubName = ""
             newClubCampus = ""
             showCreateSheet = false
@@ -761,6 +792,20 @@ public enum ClubInviteMessageBuilder {
             return "Wake up for Fajr with me on FajrClub. Download here: \(AppConstants.Legal.websiteURL.absoluteString)"
         }
         return "Join \(clean) on FajrClub so we can stay consistent with Fajr: \(AppConstants.Legal.websiteURL.absoluteString)"
+    }
+
+    public static func nudgeMessage(friendName: String, clubName: String) -> String {
+        let first = friendName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: " ")
+            .first
+            .map(String.init) ?? ""
+        let cleanClub = clubName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let greeting = first.isEmpty ? "Assalamu alaikum!" : "Assalamu alaikum \(first)!"
+        if cleanClub.isEmpty {
+            return "\(greeting) Time to wake up for Fajr. Check in on FajrClub when you're up."
+        }
+        return "\(greeting) Time for Fajr. \(cleanClub) is waking up on FajrClub, check in when you're up."
     }
 
     /// Extracts deduplicated, trimmed phone numbers from selected system contacts.
