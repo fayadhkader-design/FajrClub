@@ -110,4 +110,22 @@ final class ClubAndAffiliateTests: XCTestCase {
         XCTAssertEqual(h1.count, 64)
         XCTAssertTrue(h1.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) })
     }
+
+    func testClubInviteMessageBuilderAndPhoneNumberDeduplication() {
+        let clubMsg = ClubInviteMessageBuilder.clubInvite(clubName: "UNC Fajr Circle", code: " unc-msa ")
+        XCTAssertTrue(clubMsg.contains("UNC Fajr Circle"))
+        XCTAssertTrue(clubMsg.contains("UNCMSA"))
+
+        let generalMsg = ClubInviteMessageBuilder.generalAppInvite(senderName: "Fayadh")
+        XCTAssertTrue(generalMsg.contains("Fayadh"))
+
+        let deduped = ClubInviteMessageBuilder.extractPhoneNumbers(from: [
+            " (919) 555-0100 ",
+            "919-555-0100",
+            "+1 980 555 0199",
+            "   ",
+            "abc"
+        ])
+        XCTAssertEqual(deduped, ["(919) 555-0100", "+1 980 555 0199"])
+    }
 }
