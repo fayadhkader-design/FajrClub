@@ -31,10 +31,10 @@ public struct FajrClubApp: App {
                 .environment(appState)
                 .tint(FajrTheme.accent)
                 .task {
-                    await appState.bootstrap()
                     #if DEBUG
                     applyDebugLaunchRouteIfPresent()
                     #endif
+                    await appState.bootstrap()
                     scheduleNextBackgroundRefresh()
                 }
                 .onOpenURL { url in
