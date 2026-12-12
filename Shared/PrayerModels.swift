@@ -366,6 +366,7 @@ public struct PrayerSchedule: Codable, Hashable, Sendable {
 }
 
 public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
+    case none
     case tapAwake
     case morningDhikr
     case wuduCheckIn
@@ -376,6 +377,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
 
     public var displayName: String {
         switch self {
+        case .none: "None (Alarm Only)"
         case .tapAwake: "Simple Check-In"
         case .morningDhikr: "Morning Dhikr"
         case .wuduCheckIn: "Wudu Checklist"
@@ -386,6 +388,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
 
     public var subtitle: String {
         switch self {
+        case .none: "Standard alarm with no wake mission screen"
         case .tapAwake: "One tap to confirm you are up"
         case .morningDhikr: "Three waking remembrances"
         case .wuduCheckIn: "Step-by-step check from bed to wudu"
@@ -396,6 +399,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
 
     public var sfSymbol: String {
         switch self {
+        case .none: "alarm"
         case .tapAwake: "hand.tap"
         case .morningDhikr: "book.closed"
         case .wuduCheckIn: "drop"
@@ -405,7 +409,7 @@ public enum WakeMissionType: String, CaseIterable, Codable, Hashable, Sendable, 
     }
 
     public var isPro: Bool {
-        self != .tapAwake
+        self != .none && self != .tapAwake
     }
 }
 
