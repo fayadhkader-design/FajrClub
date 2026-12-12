@@ -128,4 +128,21 @@ final class ClubAndAffiliateTests: XCTestCase {
         ])
         XCTAssertEqual(deduped, ["(919) 555-0100", "+1 980 555 0199"])
     }
+
+    func testClubAccessPolicyAllowsOneFreeClubCreateOrJoinAndRequiresProForMultiple() {
+        // Free user with 0 clubs can create OR join 1 club
+        XCTAssertTrue(ClubAccessPolicy.canCreateClub(isPro: false, joinedClubCount: 0))
+        XCTAssertTrue(ClubAccessPolicy.canJoinClub(isPro: false, alreadyMember: false, joinedClubCount: 0))
+
+        // Free user already in 1 club cannot create or join a 2nd club
+        XCTAssertFalse(ClubAccessPolicy.canCreateClub(isPro: false, joinedClubCount: 1))
+        XCTAssertFalse(ClubAccessPolicy.canJoinClub(isPro: false, alreadyMember: false, joinedClubCount: 1))
+        // Re-entering an existing club code is still allowed
+        XCTAssertTrue(ClubAccessPolicy.canJoinClub(isPro: false, alreadyMember: true, joinedClubCount: 1))
+
+        // Pro user can create and join multiple clubs
+        XCTAssertTrue(ClubAccessPolicy.canCreateClub(isPro: true, joinedClubCount: 1))
+        XCTAssertTrue(ClubAccessPolicy.canCreateClub(isPro: true, joinedClubCount: 5))
+        XCTAssertTrue(ClubAccessPolicy.canJoinClub(isPro: true, alreadyMember: false, joinedClubCount: 5))
+    }
 }
