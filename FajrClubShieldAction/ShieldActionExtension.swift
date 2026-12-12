@@ -41,8 +41,11 @@ final class ShieldActionExtension: ShieldActionDelegate {
         case .secondaryButtonPressed:
             let content = UNMutableNotificationContent()
             let reason = FocusShieldStateStore.activeReason ?? .manualFocus
+            let config = FocusShieldStateStore.loadConfig()
             content.title = reason.shieldTitle
-            content.body = "Tap to open FajrClub and lift your Focus Shield."
+            content.body = config.dhikrUnlockEnabled && !config.strictPartnerUnlockEnabled
+                ? "Tap to pray or recite 3 dhikr in FajrClub to unlock."
+                : "Tap to open FajrClub and lift your Focus Shield."
             content.sound = .default
             content.userInfo = [
                 "deepLink": AppConstants.DeepLink.shieldUnlockURL.absoluteString

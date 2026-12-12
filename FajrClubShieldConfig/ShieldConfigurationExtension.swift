@@ -34,15 +34,20 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
     private func makeShieldConfiguration(targetName: String?) -> ShieldConfiguration {
         let reason = FocusShieldStateStore.activeReason ?? .manualFocus
+        let config = FocusShieldStateStore.loadConfig()
         let iconConfig = UIImage.SymbolConfiguration(pointSize: 44, weight: .regular)
         let icon = UIImage(systemName: "moon", withConfiguration: iconConfig)?
             .withTintColor(copper, renderingMode: .alwaysOriginal)
 
+        let actionCue = config.dhikrUnlockEnabled && !config.strictPartnerUnlockEnabled
+            ? "Pray or recite 3 dhikr in FajrClub to unlock."
+            : "Tap Unlock in FajrClub, then tap the banner to open."
+
         let subtitleText: String
         if let targetName, !targetName.isEmpty {
-            subtitleText = "\(targetName) is paused. \(reason.shieldSubtitle) Tap Unlock in FajrClub, then tap the banner to open."
+            subtitleText = "\(targetName) is paused. \(reason.shieldSubtitle) \(actionCue)"
         } else {
-            subtitleText = "\(reason.shieldSubtitle) Tap Unlock in FajrClub, then tap the banner to open."
+            subtitleText = "\(reason.shieldSubtitle) \(actionCue)"
         }
 
         return ShieldConfiguration(
