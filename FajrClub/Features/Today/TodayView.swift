@@ -469,12 +469,16 @@ public struct TodayView: View {
     private var quickControlsGroup: some View {
         let shield = appState.focusShieldService
         let alarmTime = FajrDateFormatting.timeString(appState.alarmService.nextArmedFajrTime ?? appState.tomorrowSchedule.fajr)
+        let shieldNeedsSetup = !shield.isAuthorized || shield.selectionSummary.isEmpty
         let shieldStatus: String = {
             if shield.isShieldEngaged {
                 return "Active"
             }
             if shield.activeScheduleCount > 0 {
                 return "\(shield.activeScheduleCount) \(shield.activeScheduleCount == 1 ? "window" : "windows")"
+            }
+            if shieldNeedsSetup {
+                return appState.subscriptionService.isPro ? "Set up" : "Set up (1 free)"
             }
             return "Ready"
         }()
@@ -533,7 +537,11 @@ public struct TodayView: View {
                                 .foregroundStyle(FajrTheme.textSecondary)
                             Text(shieldStatus)
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(shield.isShieldEngaged ? FajrTheme.accent : FajrTheme.textPrimary)
+                                .foregroundStyle(
+                                    shield.isShieldEngaged || shieldNeedsSetup
+                                        ? FajrTheme.accent
+                                        : FajrTheme.textPrimary
+                                )
                                 .lineLimit(1)
                         }
                     }
