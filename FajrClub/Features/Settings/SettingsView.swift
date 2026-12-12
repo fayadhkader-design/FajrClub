@@ -205,11 +205,17 @@ public struct SettingsView: View {
             .listRowBackground(FajrTheme.surface)
 
             Toggle(isOn: prefs.sunnahFastRemindersEnabled) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Sunnah Fast Reminders", systemImage: "moon")
-                    Text("Evening nudge before Mondays, Thursdays, and White Days")
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Sunnah Fast Reminders")
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text("Evening nudge before Mondays, Thursdays, and White Days")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                } icon: {
+                    Image(systemName: "moon")
+                        .foregroundStyle(FajrTheme.accent)
                 }
             }
             .tint(FajrTheme.sage)
@@ -224,11 +230,17 @@ public struct SettingsView: View {
             .listRowBackground(FajrTheme.surface)
 
             Toggle(isOn: prefs.excusedModeEnabled) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Excused Mode", systemImage: "pause.circle")
-                    Text("Pause streaks for menstruation, travel, or illness")
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Excused Mode")
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text("Pause streaks for menstruation, travel, or illness")
+                            .font(.footnote)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                } icon: {
+                    Image(systemName: "pause.circle")
+                        .foregroundStyle(FajrTheme.accent)
                 }
             }
             .tint(FajrTheme.shieldSlate)
@@ -273,12 +285,18 @@ public struct SettingsView: View {
                     prefs.streakFreezeEnabled.wrappedValue = newValue
                 }
             )) {
-                HStack(spacing: 8) {
-                    Label("Weekly Streak Freeze", systemImage: "snowflake")
-                    if !appState.subscriptionService.isPro {
-                        Spacer()
-                        FajrQuietBadge("Pro")
+                Label {
+                    HStack(spacing: 8) {
+                        Text("Weekly Streak Freeze")
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        if !appState.subscriptionService.isPro {
+                            Spacer()
+                            FajrQuietBadge("Pro")
+                        }
                     }
+                } icon: {
+                    Image(systemName: "snowflake")
+                        .foregroundStyle(FajrTheme.accent)
                 }
             }
             .tint(FajrTheme.accent)
