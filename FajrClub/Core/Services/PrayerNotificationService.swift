@@ -174,6 +174,41 @@ public final class PrayerNotificationService: NSObject {
         center.removeDeliveredNotifications(withIdentifiers: [id])
     }
 
+    public static let trialDayFiveReminderID = "fajrclub.trial.day5reminder"
+
+    /// Computes the local fire date 5 days after a 7-day free trial starts.
+    public static func trialDayFiveReminderDate(from startDate: Date = .now, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .day, value: 5, to: startDate) ?? startDate.addingTimeInterval(5 * 86_400)
+    }
+
+    /// Schedules a real local Day-5 reminder notification when a 7-day Pro free trial begins.
+    public func scheduleTrialDayFiveReminder(
+        from startDate: Date = .now,
+        renewalPrice: String,
+        billingPeriod: String
+    ) async {
+        await refreshAuthorizationStatus()
+        if !isAuthorized {
+            _ = await requestAuthorization()
+        }
+        guard isAuthorized else { return }
+
+        center.removePendingNotificationRequests(withIdentifiers: [Self.trialDayFiveReminderID])
+        let fireDate = Self.trialDayFiveReminderDate(from: startDate)
+        _ = await addNotification(
+            id: Self.trialDayFiveReminderID,
+            title: "Your FajrClub Pro trial ends in 2 days",
+            body: "Your plan renews at \(renewalPrice) \(billingPeriod) on Day 7. Manage or cancel anytime in Settings.",
+            fireDate: fireDate,
+            sound: .default,
+            deepLink: AppConstants.DeepLink.todayTabURL
+        )
+    }
+
+    public func cancelTrialDayFiveReminder() {
+        center.removePendingNotificationRequests(withIdentifiers: [Self.trialDayFiveReminderID])
+    }
+
     /// Schedules rolling local reminders comfortably within iOS's 64-notification ceiling.
     public func syncPrayerReminders(
         engine: PrayerEngine,
