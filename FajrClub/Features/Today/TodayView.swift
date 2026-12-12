@@ -6,7 +6,9 @@ public struct TodayView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \DailyPrayerLog.dateISO, order: .reverse) private var logs: [DailyPrayerLog]
 
+    @AppStorage("fajrclub.widgetTipDismissed.v1") private var widgetTipDismissed = false
     @State private var showStreakShareSheet = false
+    @State private var showWidgetGuideSheet = false
 
     public init() {}
 
@@ -71,6 +73,10 @@ public struct TodayView: View {
                         }
 
                         quickControlsGroup
+
+                        if !widgetTipDismissed {
+                            widgetSetupTipRow
+                        }
 
                         if let liveNote = appState.liveActivityService.statusMessage {
                             Text(liveNote)
@@ -139,6 +145,15 @@ public struct TodayView: View {
                 longestStreak: longestFajrStreak,
                 recentDays: recentSevenFajrDays
             )
+        }
+        .sheet(isPresented: $showWidgetGuideSheet) {
+            WidgetSetupGuideSheet(
+                nextPrayerName: appState.nextPrayer.prayer.displayName,
+                nextPrayerTime: FajrDateFormatting.timeString(appState.nextPrayer.time),
+                fajrStreak: fajrStreak
+            ) {
+                widgetTipDismissed = true
+            }
         }
     }
 
@@ -633,6 +648,67 @@ public struct TodayView: View {
         }
     }
 
+    // MARK: - Dismissible Lock & Home Screen Widget Setup Tip
+
+    private var widgetSetupTipRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "square.grid.2x2")
+                .font(.subheadline)
+                .foregroundStyle(FajrTheme.accent)
+                .frame(width: 20)
+
+            Button {
+                HapticEngine.light()
+                showWidgetGuideSheet = true
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Add FajrClub to your Lock Screen")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.textPrimary)
+                    Text("See next prayer countdown & streak at a glance")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                HapticEngine.light()
+                showWidgetGuideSheet = true
+            } label: {
+                Text("How")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(FajrTheme.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(FajrTheme.accent.opacity(0.11))
+                    )
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                HapticEngine.light()
+                withAnimation(.easeOut(duration: 0.2)) {
+                    widgetTipDismissed = true
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(FajrTheme.textTertiary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss widget tip")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .fajrGroup()
+    }
+
     // MARK: - Sun & Night Markers (Single Calm Strip)
 
     private var nightTimesStrip: some View {
@@ -884,6 +960,134 @@ private struct FajrStreakShareCardSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+// MARK: - Lock Screen & Home Screen Widget Setup Guide
+
+private struct WidgetSetupGuideSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let nextPrayerName: String
+    let nextPrayerTime: String
+    let fajrStreak: Int
+    let onDismissForever: () -> Void
+
+    var body: some View {
+        let obsidian = Color(red: 0.055, green: 0.055, blue: 0.065)
+        let copper = Color(red: 0.875, green: 0.627, blue: 0.369)
+        let ink = Color(red: 0.961, green: 0.949, blue: 0.922)
+        let muted = Color(red: 0.647, green: 0.631, blue: 0.604)
+
+        NavigationStack {
+            ZStack {
+                FajrDawnCanvas()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        // Mini live preview of FajrClub Lock Screen & Home Screen widgets
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "sunrise")
+                                        .font(.caption2)
+                                        .foregroundStyle(copper)
+                                    Text("Lock Screen")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(muted)
+                                }
+                                Text("\(nextPrayerName) · \(nextPrayerTime)")
+                                    .font(.caption.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(ink)
+                                HStack(spacing: 4) {
+                                    Image(systemName: "flame.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(copper)
+                                    Text("\(fajrStreak)d streak")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(muted)
+                                }
+                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(obsidian))
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Image(systemName: "sunrise")
+                                        .font(.caption2)
+                                        .foregroundStyle(copper)
+                                    Spacer()
+                                    Text("\(fajrStreak)d")
+                                        .font(.caption2.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(copper)
+                                }
+                                Text(nextPrayerName)
+                                    .font(.system(.subheadline, design: .serif, weight: .semibold))
+                                    .foregroundStyle(ink)
+                                Text(nextPrayerTime)
+                                    .font(.caption.weight(.medium).monospacedDigit())
+                                    .foregroundStyle(copper)
+                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(obsidian))
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            FajrSectionTitle("Add to Lock Screen")
+                            VStack(alignment: .leading, spacing: 12) {
+                                guideStep(number: "1", text: "Touch and hold your iPhone Lock Screen, then tap Customize.")
+                                guideStep(number: "2", text: "Tap the widget strip right below the clock.")
+                                guideStep(number: "3", text: "Search for FajrClub and pick the circular or countdown widget.")
+                            }
+                            .padding(16)
+                            .fajrGroup()
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            FajrSectionTitle("Add to Home Screen")
+                            VStack(alignment: .leading, spacing: 12) {
+                                guideStep(number: "1", text: "Touch and hold any empty space on your Home Screen until apps jiggle.")
+                                guideStep(number: "2", text: "Tap Edit (+) in the top-left corner and choose Add Widget.")
+                                guideStep(number: "3", text: "Search for FajrClub and choose Small or Medium.")
+                            }
+                            .padding(16)
+                            .fajrGroup()
+                        }
+
+                        Button("Got It") {
+                            onDismissForever()
+                            dismiss()
+                        }
+                        .buttonStyle(FajrPrimaryButtonStyle())
+                    }
+                    .padding(20)
+                }
+            }
+            .navigationTitle("Widgets")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func guideStep(number: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(number)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(FajrTheme.accent)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(FajrTheme.accent.opacity(0.12)))
+
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(FajrTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
