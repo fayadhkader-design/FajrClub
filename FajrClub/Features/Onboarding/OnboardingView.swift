@@ -21,8 +21,11 @@ public struct OnboardingView: View {
     @State private var contactInviteStatus: String?
     @State private var invitedFriendsCount = 0
     @State private var contactInvitePresenter = ContactInvitePresenter()
+    @State private var showShieldPicker = false
+    @State private var draftShieldSelection = FamilyActivitySelection()
+    @State private var shieldSetupNote: String?
 
-    private let totalSteps = 7
+    private let totalSteps = 8
     private let quickFajrOffsets = [-15, -10, 0, 10]
 
     public init() {}
@@ -82,6 +85,8 @@ public struct OnboardingView: View {
         }
         .onAppear {
             displayName = appState.preferences.displayName
+            appState.focusShieldService.refreshState()
+            draftShieldSelection = appState.focusShieldService.selection
         }
         .onChange(of: appState.locationService.activeLocation) { _, newLocation in
             if !didManuallyChooseMethod {
@@ -112,6 +117,38 @@ public struct OnboardingView: View {
         .sheet(isPresented: $showMethodSheet) {
             methodPickerSheet
         }
+        .familyActivityPicker(
+            headerText: appState.subscriptionService.isPro
+                ? "Choose apps or categories to pause during prayer times."
+                : "Free includes 1 app (e.g. TikTok, Instagram, or Discord). Pro unlocks unlimited apps.",
+            isPresented: $showShieldPicker,
+            selection: $draftShieldSelection
+        )
+        .onChange(of: showShieldPicker) { _, isPresented in
+            if !isPresented {
+                let shield = appState.focusShieldService
+                let accepted = shield.applySelection(
+                    draftShieldSelection,
+                    isPro: appState.subscriptionService.isPro
+                )
+                if accepted {
+                    if !shield.selectionSummary.isEmpty {
+                        shield.config.salahWindowEnabled = true
+                        shield.config.salahWindowMinutes = 15
+                        if shield.config.shieldedPrayers.isEmpty {
+                            shield.config.shieldedPrayers = Set(Prayer.allCases)
+                        }
+                    }
+                    appState.syncFocusShield()
+                    shieldSetupNote = shield.selectionSummary.isEmpty
+                        ? nil
+                        : "15-minute prayer focus armed for \(shield.selectionSummary.totalCount) \(shield.selectionSummary.totalCount == 1 ? "item" : "items")."
+                } else {
+                    draftShieldSelection = shield.selection
+                    shieldSetupNote = "Free includes 1 app. Pick 1 app now, or unlock unlimited apps with Pro."
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -123,8 +160,9 @@ public struct OnboardingView: View {
             case 2: stepThreeObstacle
             case 3: stepFourLocation
             case 4: stepFiveFajrAlarmSetup
-            case 5: stepSixInviteFriends
-            default: stepSevenPlanSummary
+            case 5: stepSixFocusShieldSetup
+            case 6: stepSevenInviteFriends
+            default: stepEightPlanSummary
             }
         }
     }
@@ -604,9 +642,136 @@ public struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 6: Invite Friends (Skippable)
+    // MARK: - Step 6: Live Focus Shield Setup (15-Min Prayer Focus, Skippable)
 
-    private var stepSixInviteFriends: some View {
+    private var stepSixFocusShieldSetup: some View {
+        let shield = appState.focusShieldService
+        let summary = shield.selectionSummary
+
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Quiet distractions at prayer time.")
+                    .font(FajrType.editorialLarge)
+                    .foregroundStyle(FajrTheme.textPrimary)
+
+                Text("Pause 1 distracting app (like TikTok, Instagram, or Discord) for 15 minutes when prayer starts. Checking off your prayer lifts it early.")
+                    .font(.subheadline)
+                    .foregroundStyle(FajrTheme.textSecondary)
+            }
+
+            FocusShieldPreviewCard()
+
+            VStack(alignment: .leading, spacing: 14) {
+                // 1. Screen Time permission row
+                HStack(spacing: 12) {
+                    Image(systemName: shield.isAuthorized ? "checkmark.circle.fill" : "shield")
+                        .font(.body)
+                        .foregroundStyle(shield.isAuthorized ? FajrTheme.sage : FajrTheme.accent)
+                        .frame(width: 22)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Screen Time Access")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text(shield.isAuthorized ? "Ready on this iPhone" : "Required to pause your chosen app")
+                            .font(.caption)
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+
+                    Spacer()
+
+                    if shield.isAuthorized {
+                        Text("Allowed")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(FajrTheme.sage)
+                    } else {
+                        Button("Allow") {
+                            Task {
+                                let ok = await shield.requestAuthorization()
+                                if ok {
+                                    appState.syncFocusShield()
+                                }
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FajrTheme.accent)
+                    }
+                }
+
+                FajrHairline(leadingInset: 34)
+
+                // 2. Pick 1 Free App row
+                HStack(spacing: 12) {
+                    Image(systemName: summary.isEmpty ? "app.badge" : "checkmark.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(summary.isEmpty ? FajrTheme.textSecondary : FajrTheme.sage)
+                        .frame(width: 22)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Paused App")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(FajrTheme.textPrimary)
+                        Text(summary.isEmpty ? "1 app included free" : "\(summary.totalCount) \(summary.totalCount == 1 ? "app" : "items") selected")
+                            .font(.caption)
+                            .foregroundStyle(summary.isEmpty ? FajrTheme.textSecondary : FajrTheme.sage)
+                    }
+
+                    Spacer()
+
+                    Button(summary.isEmpty ? "Choose App" : "Edit") {
+                        HapticEngine.light()
+                        draftShieldSelection = shield.selection
+                        showShieldPicker = true
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(shield.isAuthorized ? FajrTheme.accent : FajrTheme.textTertiary)
+                    .disabled(!shield.isAuthorized)
+                }
+
+                if shield.isAuthorized && !summary.isEmpty {
+                    FajrHairline(leadingInset: 34)
+
+                    // 3. 15-Minute Salah Focus Window toggle
+                    Toggle(isOn: Binding(
+                        get: { shield.config.salahWindowEnabled },
+                        set: { newValue in
+                            shield.config.salahWindowEnabled = newValue
+                            if newValue {
+                                shield.config.salahWindowMinutes = 15
+                                if shield.config.shieldedPrayers.isEmpty {
+                                    shield.config.shieldedPrayers = Set(Prayer.allCases)
+                                }
+                            }
+                            appState.syncFocusShield()
+                        }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("15-Min Salah Focus")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(FajrTheme.textPrimary)
+                            Text("Starts at each prayer time · Customizable later")
+                                .font(.caption)
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                    }
+                    .tint(FajrTheme.sage)
+                }
+            }
+            .padding(16)
+            .fajrGroup()
+
+            if let shieldSetupNote {
+                Text(shieldSetupNote)
+                    .font(.footnote)
+                    .foregroundStyle(FajrTheme.sage)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    // MARK: - Step 7: Invite Friends (Skippable)
+
+    private var stepSevenInviteFriends: some View {
         let userInitial = displayName
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .first
@@ -707,9 +872,9 @@ public struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 7: Personalized Fajr Plan Summary
+    // MARK: - Step 8: Personalized Fajr Plan Summary
 
-    private var stepSevenPlanSummary: some View {
+    private var stepEightPlanSummary: some View {
         let nextFajrAlarm = appState.tomorrowSchedule.fajr.addingTimeInterval(
             Double(appState.preferences.fajrAlarmOffsetMinutes) * 60
         )
@@ -928,8 +1093,63 @@ public struct OnboardingView: View {
     // MARK: - Footer Navigation
 
     private var footerControls: some View {
-        VStack(spacing: 10) {
+        let shield = appState.focusShieldService
+        let shieldConfigured = shield.isAuthorized && !shield.selectionSummary.isEmpty
+
+        return VStack(spacing: 10) {
             if currentStep == 5 {
+                if shieldConfigured {
+                    Button {
+                        HapticEngine.light()
+                        advanceStep()
+                    } label: {
+                        Text("Continue")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+                } else if !shield.isAuthorized {
+                    Button {
+                        HapticEngine.light()
+                        Task {
+                            let ok = await shield.requestAuthorization()
+                            if ok {
+                                appState.syncFocusShield()
+                            }
+                        }
+                    } label: {
+                        Label("Allow Screen Time", systemImage: "shield")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        HapticEngine.light()
+                        advanceStep()
+                    } label: {
+                        Text("Skip for now")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    .padding(.top, 2)
+                } else {
+                    Button {
+                        HapticEngine.light()
+                        draftShieldSelection = shield.selection
+                        showShieldPicker = true
+                    } label: {
+                        Text("Choose 1 Free App")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        HapticEngine.light()
+                        advanceStep()
+                    } label: {
+                        Text("Skip for now")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    .padding(.top, 2)
+                }
+            } else if currentStep == 6 {
                 if invitedFriendsCount > 0 {
                     Button {
                         HapticEngine.light()
