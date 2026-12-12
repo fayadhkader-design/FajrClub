@@ -302,50 +302,63 @@ public struct ClubView: View {
         }
     }
 
-    // MARK: - Club Section with Horizontal Dawn Pulse Strip
+    // MARK: - Active Circle (Latent-Inspired Witnessed Dawn)
 
     private func clubSection(_ club: FajrClubGroup) -> some View {
         let awakeCount = club.awakeCount(todayISO: todayISO)
         let total = max(1, club.members.count)
-        let progress = Double(awakeCount) / Double(total)
+        let progress = min(1, max(0, Double(awakeCount) / Double(total)))
+        let allAwake = awakeCount == club.members.count && !club.members.isEmpty
         let currentUserCheckedIn = club.members.first(where: \.isCurrentUser)?.isAwakeToday(todayISO: todayISO) ?? false
         let sortedMembers = club.sortedLeaderboard
 
-        return VStack(alignment: .leading, spacing: 16) {
-            // Header
+        return VStack(alignment: .leading, spacing: 18) {
+            // Editorial Circle Header (directly on canvas, zero extra wrapper box)
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(club.name)
                         .font(FajrType.editorialTitle)
                         .foregroundStyle(FajrTheme.textPrimary)
                     if !club.campusOrMasjid.isEmpty {
                         Text(club.campusOrMasjid)
-                            .font(.footnote)
+                            .font(.subheadline)
                             .foregroundStyle(FajrTheme.textSecondary)
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     Button {
                         copyClubCode(club.code)
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 5) {
                             Text(copiedCode == club.code ? "Copied" : club.code)
-                                .font(.footnote.weight(.medium).monospacedDigit())
+                                .font(.caption.weight(.semibold).monospacedDigit())
                             Image(systemName: copiedCode == club.code ? "checkmark" : "doc.on.doc")
-                                .font(.caption)
+                                .font(.caption2.weight(.semibold))
                         }
                         .foregroundStyle(copiedCode == club.code ? FajrTheme.sage : FajrTheme.textSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(FajrTheme.surfaceElevated)
+                        )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Copy circle code \(club.code)")
 
                     Menu {
                         Button {
                             inviteContacts(to: club)
                         } label: {
                             Label("Invite from Contacts", systemImage: "person.crop.circle.badge.plus")
+                        }
+                        Button {
+                            clubForShareCard = club
+                        } label: {
+                            Label("Share Progress Card", systemImage: "square.and.arrow.up")
                         }
                         Button {
                             copyClubCode(club.code)
@@ -355,113 +368,142 @@ public struct ClubView: View {
                         ShareLink(
                             item: ClubInviteMessageBuilder.clubInvite(clubName: club.name, code: club.code)
                         ) {
-                            Label("Share Invite", systemImage: "square.and.arrow.up")
+                            Label("Share Invite Link", systemImage: "link")
                         }
+                        Divider()
                         Button(role: .destructive) {
                             clubPendingLeave = club
                         } label: {
-                            Label("Leave Club", systemImage: "rectangle.portrait.and.arrow.right")
+                            Label("Leave Circle", systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.body)
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(FajrTheme.textSecondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
+                            .frame(width: 30, height: 30)
+                            .background(
+                                Circle()
+                                    .fill(FajrTheme.surfaceElevated)
+                            )
                     }
+                    .accessibilityLabel("Circle options")
                 }
             }
+            .padding(.horizontal, 2)
 
-            // Horizontal Dawn Pulse Strip (Anti-Feed Brotherhood Check-In)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("\(awakeCount) of \(club.members.count) awake today")
-                        .font(.footnote.weight(.medium).monospacedDigit())
-                        .foregroundStyle(awakeCount > 0 ? FajrTheme.sage : FajrTheme.textSecondary)
+            // Today's Awakening Hero Card
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text("\(awakeCount)")
+                                .font(.system(.title, design: .default, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(allAwake ? FajrTheme.sage : FajrTheme.textPrimary)
+                            Text("/ \(club.members.count)")
+                                .font(.title3.weight(.regular).monospacedDigit())
+                                .foregroundStyle(FajrTheme.textTertiary)
+                        }
+                        Text(allAwake ? "Everyone is up for Fajr" : "awake for Fajr today")
+                            .font(.subheadline)
+                            .foregroundStyle(allAwake ? FajrTheme.sage : FajrTheme.textSecondary)
+                    }
+
                     Spacer()
+
                     Text("\(Int((progress * 100).rounded()))%")
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(FajrTheme.textTertiary)
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(allAwake ? FajrTheme.sage : (awakeCount > 0 ? FajrTheme.accent : FajrTheme.textTertiary))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(
+                                    (allAwake ? FajrTheme.sage : (awakeCount > 0 ? FajrTheme.accent : FajrTheme.textTertiary))
+                                        .opacity(0.12)
+                                )
+                        )
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(sortedMembers) { member in
-                            let awake = member.isAwakeToday(todayISO: todayISO)
-                            VStack(spacing: 5) {
-                                ZStack {
-                                    Circle()
-                                        .fill(awake ? FajrTheme.sage.opacity(0.14) : FajrTheme.surfaceElevated)
-                                        .frame(width: 40, height: 40)
-                                    Circle()
-                                        .stroke(awake ? FajrTheme.sage : FajrTheme.separator, lineWidth: awake ? 1.75 : 0.75)
-                                        .frame(width: 40, height: 40)
-                                    Text(initials(for: member.displayName))
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(awake ? FajrTheme.sage : FajrTheme.textSecondary)
-                                }
-                                Text(firstWord(member.displayName))
-                                    .font(.caption2)
-                                    .foregroundStyle(awake ? FajrTheme.textPrimary : FajrTheme.textTertiary)
-                                    .lineLimit(1)
-                                    .frame(maxWidth: 48)
-                            }
+                // Witnessed Dawn Progress Bar
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(FajrTheme.surfaceElevated)
+                        Capsule(style: .continuous)
+                            .fill(allAwake ? FajrTheme.sage : FajrTheme.accent)
+                            .frame(width: max(progress > 0 ? 10 : 0, geo.size.width * progress))
+                            .animation(.spring(response: 0.45, dampingFraction: 0.85), value: progress)
+                    }
+                }
+                .frame(height: 8)
+                .accessibilityLabel("\(awakeCount) of \(club.members.count) awake for Fajr today")
+
+                // Primary Check-In + Invite + Share Actions
+                HStack(spacing: 10) {
+                    Button {
+                        Task { await checkInToClub(club) }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: currentUserCheckedIn ? "checkmark.circle.fill" : "sunrise")
+                                .font(.subheadline.weight(.semibold))
+                            Text(currentUserCheckedIn ? "Awake for Fajr" : "I'm Up for Fajr")
                         }
                     }
-                }
-            }
-
-            // Primary Check-In Action
-            HStack(spacing: 10) {
-                Button {
-                    Task { await checkInToClub(club) }
-                } label: {
-                    Text(currentUserCheckedIn ? "Checked In for Fajr" : "Check In for Fajr")
-                }
-                .buttonStyle(
-                    FajrPrimaryButtonStyle(
-                        tint: currentUserCheckedIn ? FajrTheme.sage.opacity(0.16) : FajrTheme.accent,
-                        foreground: currentUserCheckedIn ? FajrTheme.sage : FajrTheme.onAccent
+                    .buttonStyle(
+                        FajrPrimaryButtonStyle(
+                            tint: currentUserCheckedIn ? FajrTheme.sage.opacity(0.14) : FajrTheme.accent,
+                            foreground: currentUserCheckedIn ? FajrTheme.sage : FajrTheme.onAccent
+                        )
                     )
-                )
-                .disabled(currentUserCheckedIn)
+                    .disabled(currentUserCheckedIn)
 
-                Button {
-                    HapticEngine.light()
-                    inviteContacts(to: club)
-                } label: {
-                    Image(systemName: "person.badge.plus")
-                        .font(.body)
-                        .foregroundStyle(FajrTheme.accent)
-                        .frame(width: 48, height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(FajrTheme.surfaceElevated)
-                        )
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Invite contacts to \(club.name)")
+                    Button {
+                        HapticEngine.light()
+                        inviteContacts(to: club)
+                    } label: {
+                        Image(systemName: "person.badge.plus")
+                            .font(.body)
+                            .foregroundStyle(FajrTheme.accent)
+                            .frame(width: 48, height: 48)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(FajrTheme.surfaceElevated)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Invite contacts to \(club.name)")
 
-                Button {
-                    HapticEngine.light()
-                    clubForShareCard = club
-                } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.body)
-                        .foregroundStyle(FajrTheme.textPrimary)
-                        .frame(width: 48, height: 48)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(FajrTheme.surfaceElevated)
-                        )
+                    Button {
+                        HapticEngine.light()
+                        clubForShareCard = club
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.body)
+                            .foregroundStyle(FajrTheme.textPrimary)
+                            .frame(width: 48, height: 48)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(FajrTheme.surfaceElevated)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Share circle card")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Share club card")
             }
+            .padding(18)
+            .fajrGroup()
 
-            FajrHairline()
+            circleRosterSection(club, sortedMembers: sortedMembers)
+        }
+    }
 
-            // Quiet Member Streaks
+    private func circleRosterSection(_ club: FajrClubGroup, sortedMembers: [ClubMember]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FajrSectionTitle(
+                "Circle",
+                trailing: "\(club.members.count) \(club.members.count == 1 ? "member" : "members")"
+            )
+
             VStack(spacing: 0) {
                 ForEach(Array(sortedMembers.enumerated()), id: \.element.id) { index, member in
                     let awake = member.isAwakeToday(todayISO: todayISO)
@@ -489,16 +531,16 @@ public struct ClubView: View {
                             .foregroundStyle(FajrTheme.accent)
                             .frame(minWidth: 32, alignment: .trailing)
                     }
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
 
                     if index < sortedMembers.count - 1 {
-                        FajrHairline()
+                        FajrHairline(leadingInset: 16)
                     }
                 }
             }
+            .fajrGroup()
         }
-        .padding(18)
-        .fajrGroup()
     }
 
     private var emptyClubState: some View {
