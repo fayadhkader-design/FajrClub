@@ -492,194 +492,129 @@ public struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 5: Interactive Fajr Alarm Setup
+    // MARK: - Step 5: Apple Sleep-Style Fajr Alarm Setup
 
     private var stepFiveFajrAlarmSetup: some View {
         let previewAlarmTime = appState.tomorrowSchedule.fajr.addingTimeInterval(
             Double(appState.preferences.fajrAlarmOffsetMinutes) * 60
         )
+        let offsetLabel: String = {
+            let m = appState.preferences.fajrAlarmOffsetMinutes
+            if m == 0 { return "At Fajr" }
+            return m < 0 ? "\(abs(m))m before Fajr" : "\(m)m after Fajr"
+        }()
 
-        return VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Set Up Your Fajr Alarm")
+                Text("Your Fajr alarm.")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("We pre-tuned your alarm from your sleep profile. Adjust the offset, preview your sound, and allow Silent-Mode access.")
+                Text("Rings reliably even in Silent Mode or Sleep Focus. Tap a sound to hear it.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
-            // Live Fajr alarm toggle + offset pills
-            VStack(alignment: .leading, spacing: 14) {
-                Toggle(isOn: Binding(
-                    get: { appState.preferences.fajrAlarmEnabled },
-                    set: { appState.preferences.fajrAlarmEnabled = $0 }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Fajr Alarm")
-                            .font(.headline)
-                            .foregroundStyle(FajrTheme.textPrimary)
-                        Text(
-                            appState.preferences.fajrAlarmEnabled
-                                ? "Rings tomorrow at \(FajrDateFormatting.timeString(previewAlarmTime))"
-                                : "Off · You can still keep prayer banners"
-                        )
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(appState.preferences.fajrAlarmEnabled ? FajrTheme.accent : FajrTheme.textSecondary)
-                    }
+            // Centered hero alarm time directly on canvas
+            VStack(spacing: 10) {
+                Text(FajrDateFormatting.timeString(previewAlarmTime))
+                    .font(.system(size: 56, weight: .light, design: .default).monospacedDigit())
+                    .foregroundStyle(FajrTheme.textPrimary)
+                    .contentTransition(.numericText())
+
+                if appState.alarmService.isAuthorized {
+                    Label("Silent-Mode ready · \(offsetLabel)", systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.sage)
+                } else {
+                    Text("Tomorrow · \(offsetLabel)")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(FajrTheme.textSecondary)
                 }
-                .tint(FajrTheme.accent)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
 
-                if appState.preferences.fajrAlarmEnabled {
-                    FajrHairline()
+            // Timing pills
+            VStack(spacing: 10) {
+                Text("Timing")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(FajrTheme.textTertiary)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Alarm Timing")
-                            .font(.caption)
-                            .foregroundStyle(FajrTheme.textSecondary)
-
-                        HStack(spacing: 6) {
-                            ForEach(quickFajrOffsets, id: \.self) { offset in
-                                let selected = appState.preferences.fajrAlarmOffsetMinutes == offset
-                                Button {
-                                    HapticEngine.selection()
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                        appState.preferences.fajrAlarmOffsetMinutes = offset
-                                    }
-                                } label: {
-                                    Text(offset == 0 ? "At Fajr" : (offset < 0 ? "\(abs(offset))m early" : "+\(offset)m"))
-                                        .font(.caption.weight(.medium).monospacedDigit())
-                                        .foregroundStyle(selected ? FajrTheme.onAccent : FajrTheme.textSecondary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 9)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .fill(selected ? FajrTheme.accent : FajrTheme.surfaceElevated)
-                                        )
-                                }
-                                .buttonStyle(.plain)
+                HStack(spacing: 8) {
+                    ForEach(quickFajrOffsets, id: \.self) { offset in
+                        let selected = appState.preferences.fajrAlarmOffsetMinutes == offset
+                        Button {
+                            HapticEngine.selection()
+                            appState.preferences.fajrAlarmEnabled = true
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                appState.preferences.fajrAlarmOffsetMinutes = offset
                             }
+                        } label: {
+                            Text(offset == 0 ? "At Fajr" : (offset < 0 ? "\(abs(offset))m early" : "+\(offset)m"))
+                                .font(.subheadline.weight(.medium).monospacedDigit())
+                                .foregroundStyle(selected ? FajrTheme.onAccent : FajrTheme.textPrimary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(selected ? FajrTheme.accent : FajrTheme.surface)
+                                )
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .stroke(selected ? Color.clear : FajrTheme.border, lineWidth: 0.75)
+                                )
                         }
-                    }
-
-                    FajrHairline()
-
-                    VStack(spacing: 0) {
-                        ForEach(Array(AlarmTone.allCases.enumerated()), id: \.element.id) { index, tone in
-                            let selected = appState.preferences.alarmTone == tone
-                            let playing = appState.alarmService.previewingTone == tone
-                            HStack(spacing: 12) {
-                                Button {
-                                    HapticEngine.selection()
-                                    appState.preferences.alarmTone = tone
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                            .font(.body)
-                                            .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textTertiary)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(tone.displayName)
-                                                .font(.subheadline.weight(selected ? .semibold : .regular))
-                                                .foregroundStyle(FajrTheme.textPrimary)
-                                            Text(tone.subtitle)
-                                                .font(.caption)
-                                                .foregroundStyle(FajrTheme.textSecondary)
-                                        }
-                                        Spacer()
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    HapticEngine.light()
-                                    appState.alarmService.toggleTonePreview(tone)
-                                } label: {
-                                    Image(systemName: playing ? "stop.circle.fill" : "play.circle")
-                                        .font(.title3)
-                                        .foregroundStyle(playing ? FajrTheme.sage : FajrTheme.accent)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(playing ? "Stop preview" : "Preview \(tone.displayName)")
-                            }
-                            .padding(.vertical, 10)
-
-                            if index < AlarmTone.allCases.count - 1 {
-                                FajrHairline(leadingInset: 30)
-                            }
-                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            .padding(16)
-            .fajrGroup()
 
-            // Silent-Mode permission + quick 5s test
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("Silent-Mode Access", systemImage: "bell.badge")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FajrTheme.textPrimary)
-                    Spacer()
-                    if appState.alarmService.isAuthorized {
-                        Label("Allowed", systemImage: "checkmark")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(FajrTheme.sage)
-                    }
-                }
+            // Tap-to-preview sound chips (no separate radio list or play buttons)
+            VStack(spacing: 10) {
+                Text("Sound")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(FajrTheme.textTertiary)
 
-                Text("Lets Fajr ring reliably even when Silent Mode or Sleep Focus is on.")
-                    .font(.footnote)
-                    .foregroundStyle(FajrTheme.textSecondary)
-
-                HStack(spacing: 10) {
-                    Button {
-                        Task {
-                            let granted = await appState.alarmService.requestAuthorization()
-                            if granted {
-                                await appState.syncAlarms()
+                HStack(spacing: 8) {
+                    ForEach(AlarmTone.allCases) { tone in
+                        let selected = appState.preferences.alarmTone == tone
+                        let playing = appState.alarmService.previewingTone == tone
+                        Button {
+                            HapticEngine.selection()
+                            appState.preferences.fajrAlarmEnabled = true
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                appState.preferences.alarmTone = tone
                             }
-                        }
-                    } label: {
-                        Text(appState.alarmService.isAuthorized ? "Enabled" : "Allow Alarms")
-                    }
-                    .buttonStyle(
-                        FajrPrimaryButtonStyle(
-                            tint: appState.alarmService.isAuthorized ? FajrTheme.sage.opacity(0.16) : FajrTheme.accent,
-                            foreground: appState.alarmService.isAuthorized ? FajrTheme.sage : FajrTheme.onAccent
-                        )
-                    )
-
-                    Button {
-                        HapticEngine.medium()
-                        appState.alarmService.stopTonePreview()
-                        let effectiveMission: WakeMissionType = (appState.preferences.wakeMission.isPro && !appState.subscriptionService.isPro)
-                            ? .tapAwake
-                            : appState.preferences.wakeMission
-                        Task {
-                            await appState.alarmService.scheduleFiveSecondTestAlarm(
-                                mission: effectiveMission,
-                                failsafeEnabled: false,
-                                tone: appState.preferences.alarmTone
-                            ) {
-                                if effectiveMission != .none {
-                                    appState.openWakeMission(mission: effectiveMission)
-                                }
+                            appState.alarmService.toggleTonePreview(tone)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: playing ? "waveform" : (selected ? "speaker.wave.2.fill" : "speaker.wave.1"))
+                                    .font(.caption2.weight(.semibold))
+                                Text(tone.displayName)
+                                    .font(.footnote.weight(selected ? .semibold : .medium))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                             }
+                            .foregroundStyle(selected ? FajrTheme.accent : FajrTheme.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .padding(.horizontal, 8)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(selected ? FajrTheme.accent.opacity(0.12) : FajrTheme.surface)
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .stroke(selected ? FajrTheme.accent : FajrTheme.border, lineWidth: selected ? 1.25 : 0.75)
+                            )
                         }
-                    } label: {
-                        if let remaining = appState.alarmService.testAlarmCountdownRemaining {
-                            Text("In \(remaining)s...")
-                        } else {
-                            Text("Test (5s)")
-                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(tone.displayName)\(selected ? ", selected" : "")")
                     }
-                    .buttonStyle(FajrSecondaryButtonStyle())
                 }
             }
-            .padding(16)
-            .fajrGroup()
         }
     }
 
@@ -1154,7 +1089,57 @@ public struct OnboardingView: View {
         let shieldConfigured = shield.isAuthorized && !shield.selectionSummary.isEmpty
 
         return VStack(spacing: 10) {
-            if currentStep == 5 {
+            if currentStep == 4 {
+                if appState.alarmService.isAuthorized {
+                    Button {
+                        HapticEngine.light()
+                        advanceStep()
+                    } label: {
+                        Text("Continue")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        runFiveSecondTestAlarm()
+                    } label: {
+                        if let remaining = appState.alarmService.testAlarmCountdownRemaining {
+                            Text("Ringing in \(remaining)s...")
+                                .font(.footnote.weight(.medium).monospacedDigit())
+                                .foregroundStyle(FajrTheme.accent)
+                        } else {
+                            Text("Test Alarm (5s)")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(FajrTheme.textSecondary)
+                        }
+                    }
+                    .padding(.top, 2)
+                } else {
+                    Button {
+                        HapticEngine.light()
+                        appState.preferences.fajrAlarmEnabled = true
+                        Task {
+                            let granted = await appState.alarmService.requestAuthorization()
+                            if granted {
+                                await appState.syncAlarms()
+                            }
+                        }
+                    } label: {
+                        Text("Allow Silent-Mode Alarms")
+                    }
+                    .buttonStyle(FajrPrimaryButtonStyle())
+
+                    Button {
+                        HapticEngine.light()
+                        appState.preferences.fajrAlarmEnabled = false
+                        advanceStep()
+                    } label: {
+                        Text("Skip alarm for now")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(FajrTheme.textSecondary)
+                    }
+                    .padding(.top, 2)
+                }
+            } else if currentStep == 5 {
                 if shieldConfigured {
                     Button {
                         HapticEngine.light()
@@ -1268,6 +1253,25 @@ public struct OnboardingView: View {
                         .foregroundStyle(FajrTheme.accent)
                 }
                 .padding(.top, 2)
+            }
+        }
+    }
+
+    private func runFiveSecondTestAlarm() {
+        HapticEngine.medium()
+        appState.alarmService.stopTonePreview()
+        let effectiveMission: WakeMissionType = (appState.preferences.wakeMission.isPro && !appState.subscriptionService.isPro)
+            ? .tapAwake
+            : appState.preferences.wakeMission
+        Task {
+            await appState.alarmService.scheduleFiveSecondTestAlarm(
+                mission: effectiveMission,
+                failsafeEnabled: false,
+                tone: appState.preferences.alarmTone
+            ) {
+                if effectiveMission != .none {
+                    appState.openWakeMission(mission: effectiveMission)
+                }
             }
         }
     }
