@@ -241,6 +241,7 @@ final class FocusShieldAndProTests: XCTestCase {
         XCTAssertEqual(decoded.bedtimeHour, 22)
         XCTAssertFalse(decoded.syncBedtimeToFajr)
         XCTAssertEqual(decoded.sleepCycleTarget, 5)
+        XCTAssertTrue(decoded.dhikrUnlockEnabled)
     }
 
     func testRegionalCalculationMethodRecommendation() {
@@ -290,5 +291,48 @@ final class FocusShieldAndProTests: XCTestCase {
         XCTAssertEqual(manual.fajrAlarmOffsetMinutes, 0)
         XCTAssertEqual(manual.preSunriseLastCallMinutes, 15)
         XCTAssertFalse(manual.bedtimeWindDownReminderEnabled)
+    }
+
+    func testShieldReasonAssociatedPrayerMapping() {
+        XCTAssertEqual(ShieldReason.fajrWindow.associatedPrayer, .fajr)
+        XCTAssertEqual(ShieldReason.dhuhrWindow.associatedPrayer, .dhuhr)
+        XCTAssertEqual(ShieldReason.asrWindow.associatedPrayer, .asr)
+        XCTAssertEqual(ShieldReason.maghribWindow.associatedPrayer, .maghrib)
+        XCTAssertEqual(ShieldReason.ishaWindow.associatedPrayer, .isha)
+        XCTAssertNil(ShieldReason.bedtimePreFajr.associatedPrayer)
+        XCTAssertNil(ShieldReason.manualFocus.associatedPrayer)
+    }
+
+    func testTrialDayFiveReminderSchedulesFiveDaysOut() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = cal.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 10, minute: 0))!
+        let reminder = PrayerNotificationService.trialDayFiveReminderDate(from: start, calendar: cal)
+        let diff = cal.dateComponents([.day], from: start, to: reminder).day
+        XCTAssertEqual(diff, 5)
+    }
+
+    func testStoreReviewPromptPolicyMilestonesAndCooldown() {
+        let base = Date(timeIntervalSince1970: 1_760_000_000)
+
+        // Eligible triggers
+        XCTAssertTrue(StoreReviewPromptPolicy.shouldPrompt(trigger: .wakeMissionCompleted, currentVersion: "1.0.1", lastPromptDate: nil, lastPromptVersion: nil, now: base))
+        XCTAssertTrue(StoreReviewPromptPolicy.shouldPrompt(trigger: .fajrStreakMilestone(3), currentVersion: "1.0.1", lastPromptDate: nil, lastPromptVersion: nil, now: base))
+        XCTAssertFalse(StoreReviewPromptPolicy.shouldPrompt(trigger: .fajrStreakMilestone(2), currentVersion: "1.0.1", lastPromptDate: nil, lastPromptVersion: nil, now: base))
+
+        // Blocked on same version
+        XCTAssertFalse(StoreReviewPromptPolicy.shouldPrompt(trigger: .fajrStreakMilestone(7), currentVersion: "1.0.1", lastPromptDate: base, lastPromptVersion: "1.0.1", now: base.addingTimeInterval(100 * 86_400)))
+
+        // Blocked inside 90-day cooldown even on newer version
+        XCTAssertFalse(StoreReviewPromptPolicy.shouldPrompt(trigger: .fajrStreakMilestone(7), currentVersion: "1.1.0", lastPromptDate: base, lastPromptVersion: "1.0.1", now: base.addingTimeInterval(45 * 86_400)))
+
+        // Allowed on newer version after 90-day cooldown
+        XCTAssertTrue(StoreReviewPromptPolicy.shouldPrompt(trigger: .fajrStreakMilestone(7), currentVersion: "1.1.0", lastPromptDate: base, lastPromptVersion: "1.0.1", now: base.addingTimeInterval(95 * 86_400)))
+    }
+
+    func testFajrAdhanToneMetadataAndBundledCAFExists() {
+        XCTAssertEqual(AlarmTone.fajrAdhan.displayName, "Adhan")
+        XCTAssertEqual(AlarmTone.fajrAdhan.bundledResourceName, "fajr_adhan.caf")
+        XCTAssertNotNil(Bundle.main.url(forResource: "fajr_adhan", withExtension: "caf"))
     }
 }
