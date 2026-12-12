@@ -219,11 +219,15 @@ public final class AppState {
     }
 
     public func checkPendingMissionTrigger() {
-        if SharedAlarmStateStore.pendingMissionTrigger {
-            activeMissionType = SharedAlarmStateStore.pendingMissionType
+        guard SharedAlarmStateStore.pendingMissionTrigger else { return }
+        guard SharedAlarmStateStore.hasFreshPendingMissionTrigger() else {
+            // Auto-expire stale morning triggers so tapping a midday notification never pops Fajr Wake Mission.
             SharedAlarmStateStore.pendingMissionTrigger = false
-            showWakeMissionSheet = true
+            return
         }
+        activeMissionType = SharedAlarmStateStore.pendingMissionType
+        SharedAlarmStateStore.pendingMissionTrigger = false
+        showWakeMissionSheet = true
     }
 
     public func presentPaywall(headline: String = "Protect every Fajr.") {
@@ -234,6 +238,8 @@ public final class AppState {
     public func handleDeepLink(_ url: URL) {
         guard url.scheme?.lowercased() == AppConstants.DeepLink.scheme else { return }
         switch url.host?.lowercased() {
+        case "today":
+            selectedTab = .today
         case "wake-mission":
             openWakeMission()
         case "alarm":

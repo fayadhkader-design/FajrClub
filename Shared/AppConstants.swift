@@ -28,6 +28,7 @@ public enum AppConstants {
 
     public enum DeepLink {
         public static let scheme = "fajrclub"
+        public static let todayTabURL = URL(string: "fajrclub://today")!
         public static let wakeMissionURL = URL(string: "fajrclub://wake-mission")!
         public static let alarmTabURL = URL(string: "fajrclub://alarm")!
         public static let clubsTabURL = URL(string: "fajrclub://clubs")!

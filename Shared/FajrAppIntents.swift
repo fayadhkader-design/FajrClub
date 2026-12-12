@@ -67,21 +67,53 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
     @Parameter(title: "Failsafe Enabled")
     public var failsafeEnabled: Bool
 
+    @Parameter(title: "Failsafe Window End")
+    public var validUntilEpoch: Double
+
     public init() {
         self.prayerDateISO = SharedAlarmStateStore.isoDayString()
         self.missionRawValue = WakeMissionType.morningDhikr.rawValue
         self.failsafeEnabled = true
+        self.validUntilEpoch = 0
     }
 
-    public init(prayerDateISO: String, mission: WakeMissionType, failsafeEnabled: Bool) {
+    public init(
+        prayerDateISO: String,
+        mission: WakeMissionType,
+        failsafeEnabled: Bool,
+        validUntilEpoch: TimeInterval
+    ) {
         self.prayerDateISO = prayerDateISO
         self.missionRawValue = mission.rawValue
         self.failsafeEnabled = failsafeEnabled
+        self.validUntilEpoch = validUntilEpoch
+    }
+
+    /// Ensures a failsafe re-ring can only fire on its intended prayer day and before its
+    /// expiration timestamp (e.g., within 90 min of Fajr / Sunrise), never hours later at noon.
+    public static func isWithinFailsafeWindow(
+        now: Date = .now,
+        validUntilEpoch: TimeInterval,
+        prayerDateISO: String
+    ) -> Bool {
+        guard validUntilEpoch > 0 else { return false }
+        guard prayerDateISO == SharedAlarmStateStore.isoDayString(for: now) else { return false }
+        return now.timeIntervalSince1970 <= validUntilEpoch
     }
 
     public func perform() async throws -> some IntentResult {
         let effectiveEnabled = failsafeEnabled && SharedAlarmStateStore.isFailsafeEnabled
         guard effectiveEnabled else {
+            return .result()
+        }
+
+        guard Self.isWithinFailsafeWindow(
+            now: .now,
+            validUntilEpoch: validUntilEpoch,
+            prayerDateISO: prayerDateISO
+        ) else {
+            // Stale or midday dismissal: never re-ring a Fajr failsafe outside its dawn window.
+            SharedAlarmStateStore.pendingMissionTrigger = false
             return .result()
         }
 
@@ -170,7 +202,8 @@ public struct AlarmStoppedFailsafeIntent: LiveActivityIntent {
             stopIntent: AlarmStoppedFailsafeIntent(
                 prayerDateISO: prayerDateISO,
                 mission: mission,
-                failsafeEnabled: true
+                failsafeEnabled: true,
+                validUntilEpoch: validUntilEpoch
             ),
             secondaryIntent: StartWakeMissionIntent(
                 alarmID: failsafeID.uuidString,

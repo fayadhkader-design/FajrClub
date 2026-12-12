@@ -10,6 +10,16 @@ public struct FajrAlarmMetadata: AlarmMetadata, Codable, Hashable, Sendable {
         case dailyPrayer
         case failsafeReRing
         case testFiveSecond
+
+        /// Only Fajr, its 30s failsafe, and the 5s test alarm should show a Fajr Wake Mission.
+        public var usesWakeMission: Bool {
+            switch self {
+            case .fajr, .failsafeReRing, .testFiveSecond:
+                return true
+            case .suhoor, .tahajjud, .dailyPrayer:
+                return false
+            }
+        }
     }
 
     public var kind: Kind
@@ -38,6 +48,7 @@ public struct FajrAlarmMetadata: AlarmMetadata, Codable, Hashable, Sendable {
 public enum SharedAlarmStateStore {
     private static let missionCompletedDateKey = "fajrclub.alarm.missionCompletedDateISO"
     private static let pendingMissionTriggerKey = "fajrclub.alarm.pendingMissionTrigger"
+    private static let pendingMissionTriggeredAtKey = "fajrclub.alarm.pendingMissionTriggeredAt"
     private static let pendingMissionTypeKey = "fajrclub.alarm.pendingMissionType"
     private static let activeFailsafeAlarmIDKey = "fajrclub.alarm.activeFailsafeAlarmID"
     private static let failsafeEnabledKey = "fajrclub.alarm.failsafeEnabled"
@@ -81,7 +92,40 @@ public enum SharedAlarmStateStore {
 
     public static var pendingMissionTrigger: Bool {
         get { AppConstants.sharedDefaults.bool(forKey: pendingMissionTriggerKey) }
-        set { AppConstants.sharedDefaults.set(newValue, forKey: pendingMissionTriggerKey) }
+        set {
+            AppConstants.sharedDefaults.set(newValue, forKey: pendingMissionTriggerKey)
+            if newValue {
+                AppConstants.sharedDefaults.set(Date.now.timeIntervalSince1970, forKey: pendingMissionTriggeredAtKey)
+            } else {
+                AppConstants.sharedDefaults.removeObject(forKey: pendingMissionTriggeredAtKey)
+            }
+        }
+    }
+
+    public static var pendingMissionTriggeredAt: Date? {
+        get {
+            let epoch = AppConstants.sharedDefaults.double(forKey: pendingMissionTriggeredAtKey)
+            return epoch > 0 ? Date(timeIntervalSince1970: epoch) : nil
+        }
+        set {
+            if let newValue {
+                AppConstants.sharedDefaults.set(newValue.timeIntervalSince1970, forKey: pendingMissionTriggeredAtKey)
+            } else {
+                AppConstants.sharedDefaults.removeObject(forKey: pendingMissionTriggeredAtKey)
+            }
+        }
+    }
+
+    /// Returns `true` only if a pending Wake Mission trigger was recorded recently (default 90 min),
+    /// preventing a stale morning Fajr trigger from popping open hours later (e.g. at Dhuhr).
+    public static func hasFreshPendingMissionTrigger(
+        now: Date = .now,
+        maxAgeSeconds: TimeInterval = 90 * 60
+    ) -> Bool {
+        guard pendingMissionTrigger else { return false }
+        guard let triggeredAt = pendingMissionTriggeredAt else { return false }
+        let age = now.timeIntervalSince(triggeredAt)
+        return age >= -60 && age <= maxAgeSeconds
     }
 
     public static var pendingMissionType: WakeMissionType {
