@@ -258,4 +258,31 @@ final class AlarmAndSnapshotTests: XCTestCase {
         XCTAssertEqual(received, [coldURL, warmURL])
         bridge.resetForTesting()
     }
+
+    func testStreakCalculatorRecentSevenDaysOrderAndStates() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 10))!
+
+        func dayISO(_ offset: Int) -> String {
+            let d = cal.date(byAdding: .day, value: offset, to: today)!
+            return SharedAlarmStateStore.isoDayString(for: d)
+        }
+
+        let logs: [String: DailyPrayerLog] = [
+            dayISO(0): DailyPrayerLog(dateISO: dayISO(0), fajrCompleted: true),
+            dayISO(-1): DailyPrayerLog(dateISO: dayISO(-1), isExcused: true),
+            dayISO(-2): DailyPrayerLog(dateISO: dayISO(-2), fajrCompleted: true)
+        ]
+
+        let seven = StreakCalculator.recentSevenDays(logsByISO: logs, today: today, calendar: cal)
+        XCTAssertEqual(seven.count, 7)
+        XCTAssertEqual(seven.last?.id, dayISO(0))
+        XCTAssertTrue(seven.last?.isToday == true)
+        XCTAssertTrue(seven.last?.isCompleted == true)
+        XCTAssertTrue(seven[5].isExcused)
+        XCTAssertFalse(seven[5].isToday)
+        XCTAssertTrue(seven[4].isCompleted)
+        XCTAssertFalse(seven[0].isCompleted)
+    }
 }
