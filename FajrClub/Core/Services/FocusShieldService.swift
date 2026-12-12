@@ -76,7 +76,8 @@ public final class FocusShieldService {
     public func applySelection(_ candidate: FamilyActivitySelection, isPro: Bool) -> Bool {
         let summary = FocusShieldStateStore.summary(for: candidate)
         if !isPro && summary.exceedsFreeLimit {
-            statusMessage = "Free Forever shields 1 app. Upgrade to FajrClub Pro for unlimited apps & categories."
+            statusMessage = summary.proUpgradeReason
+                ?? "Free includes 1 individual app. Upgrade to FajrClub Pro for unlimited apps & categories."
             return false
         }
         selection = candidate

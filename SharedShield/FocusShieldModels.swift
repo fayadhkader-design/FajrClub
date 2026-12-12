@@ -208,6 +208,29 @@ public struct FocusShieldSelectionSummary: Hashable, Sendable {
     public var exceedsFreeLimit: Bool {
         applicationCount > 1 || categoryCount > 0 || webDomainCount > 0
     }
+
+    /// Specific human explanation shown when a Free user selects All Apps, a category, websites, or 2+ apps.
+    public var proUpgradeReason: String? {
+        guard exceedsFreeLimit else { return nil }
+        if categoryCount > 0 {
+            return "Pausing entire categories or all apps requires FajrClub Pro. Free includes 1 individual app."
+        }
+        if applicationCount > 1 {
+            return "You selected \(applicationCount) apps. Free includes 1 individual app; Pro unlocks unlimited apps & categories."
+        }
+        return "Blocking websites requires FajrClub Pro. Free includes 1 individual app."
+    }
+
+    /// Context-aware headline for the Upgrade screen when Free limit is exceeded.
+    public var proPaywallHeadline: String {
+        if categoryCount > 0 {
+            return "Pause all apps & categories with Pro."
+        }
+        if applicationCount > 1 {
+            return "Pause unlimited distracting apps."
+        }
+        return "Unlock full Focus Shield protection."
+    }
 }
 
 /// Shared App Group state bridge read/written by Main App, DeviceActivityMonitor,
