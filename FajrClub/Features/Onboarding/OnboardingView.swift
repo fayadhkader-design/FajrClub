@@ -26,7 +26,9 @@ public struct OnboardingView: View {
     @State private var shieldLimitWarning: String?
     @State private var shieldPaywallPrompt: OnboardingPaywallPrompt?
 
-    private let totalSteps = 8
+    private var totalSteps: Int {
+        appState.subscriptionService.isPro ? 8 : 9
+    }
     private let quickFajrOffsets = [-10, 0, 10]
 
     public init() {}
@@ -51,43 +53,55 @@ public struct OnboardingView: View {
                 progressHeader
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
+                    .padding(.bottom, currentStep == 8 ? 6 : 0)
 
-                ScrollViewReader { proxy in
-                    ScrollView(showsIndicators: false) {
-                        Color.clear
-                            .frame(height: 0)
-                            .id("onboardingTop")
-
-                        ZStack {
-                            stepContent(for: currentStep)
-                                .id(currentStep)
-                                .transition(stepTransition)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 24)
+                if currentStep == 8 {
+                    PaywallView(
+                        headline: "Upgrade to FajrClub Pro",
+                        isEmbeddedInOnboarding: true
+                    ) {
+                        finishOnboarding(openPaywall: false)
                     }
-                    .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: currentStep) { _, _ in
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            proxy.scrollTo("onboardingTop", anchor: .top)
+                    .id(currentStep)
+                    .transition(stepTransition)
+                } else {
+                    ScrollViewReader { proxy in
+                        ScrollView(showsIndicators: false) {
+                            Color.clear
+                                .frame(height: 0)
+                                .id("onboardingTop")
+
+                            ZStack {
+                                stepContent(for: currentStep)
+                                    .id(currentStep)
+                                    .transition(stepTransition)
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 24)
+                        }
+                        .scrollDismissesKeyboard(.interactively)
+                        .onChange(of: currentStep) { _, _ in
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                proxy.scrollTo("onboardingTop", anchor: .top)
+                            }
                         }
                     }
-                }
 
-                VStack(spacing: 0) {
-                    footerControls
-                        .padding(.horizontal, 22)
-                        .padding(.top, 12)
-                        .padding(.bottom, 18)
-                }
-                .background(
-                    LinearGradient(
-                        colors: [FajrTheme.canvas.opacity(0), FajrTheme.canvas, FajrTheme.canvas],
-                        startPoint: .top,
-                        endPoint: .bottom
+                    VStack(spacing: 0) {
+                        footerControls
+                            .padding(.horizontal, 22)
+                            .padding(.top, 12)
+                            .padding(.bottom, 18)
+                    }
+                    .background(
+                        LinearGradient(
+                            colors: [FajrTheme.canvas.opacity(0), FajrTheme.canvas, FajrTheme.canvas],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .ignoresSafeArea(edges: .bottom)
                     )
-                    .ignoresSafeArea(edges: .bottom)
-                )
+                }
             }
         }
         .onAppear {
@@ -228,9 +242,22 @@ public struct OnboardingView: View {
             }
             .frame(height: 4)
 
-            // Balanced trailing spacer so the progress track stays optically centered
-            Color.clear
-                .frame(width: 32, height: 32)
+            if currentStep == 8 {
+                Button {
+                    HapticEngine.light()
+                    finishOnboarding(openPaywall: false)
+                } label: {
+                    Text("Skip")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FajrTheme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .frame(minWidth: 32, minHeight: 32)
+            } else {
+                // Balanced trailing spacer so the progress track stays optically centered
+                Color.clear
+                    .frame(width: 32, height: 32)
+            }
         }
     }
 
@@ -1244,15 +1271,6 @@ public struct OnboardingView: View {
                     Text("Enter FajrClub")
                 }
                 .buttonStyle(FajrPrimaryButtonStyle())
-
-                Button {
-                    finishOnboarding(openPaywall: true)
-                } label: {
-                    Text("Try Pro Free for 7 Days")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(FajrTheme.accent)
-                }
-                .padding(.top, 2)
             }
         }
     }
