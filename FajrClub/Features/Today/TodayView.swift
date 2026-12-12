@@ -16,12 +16,23 @@ public struct TodayView: View {
         logs.first { $0.dateISO == todayISO }
     }
 
+    private var logsByISO: [String: DailyPrayerLog] {
+        Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
+    }
+
     private var fajrStreak: Int {
-        let map = Dictionary(uniqueKeysWithValues: logs.map { ($0.dateISO, $0) })
-        return StreakCalculator.currentFajrStreak(
-            logsByISO: map,
+        StreakCalculator.currentFajrStreak(
+            logsByISO: logsByISO,
             allowWeeklyFreeze: appState.streakFreezeActive
         )
+    }
+
+    private var longestFajrStreak: Int {
+        StreakCalculator.longestFajrStreak(logs: logs)
+    }
+
+    private var recentSevenFajrDays: [RecentFajrDay] {
+        StreakCalculator.recentSevenDays(logsByISO: logsByISO)
     }
 
     public var body: some View {
@@ -40,8 +51,10 @@ public struct TodayView: View {
                 )
 
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 18) {
                         dawnHeader(now: now, nextEntry: nextEntry)
+
+                        fajrStreakCard
 
                         prayerLedger(nextEntry: nextEntry)
 
@@ -86,17 +99,21 @@ public struct TodayView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 14) {
-                    if fajrStreak > 0 {
+                    Button {
+                        HapticEngine.light()
+                        appState.openStreakHistory()
+                    } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "flame")
+                            Image(systemName: fajrStreak > 0 ? "flame.fill" : "flame")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(FajrTheme.accent)
+                                .foregroundStyle(fajrStreak > 0 ? FajrTheme.accent : FajrTheme.textTertiary)
                             Text("\(fajrStreak)")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(FajrTheme.textPrimary)
                         }
-                        .accessibilityLabel("\(fajrStreak) day Fajr streak")
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(fajrStreak) day Fajr streak, open 30-day log")
 
                     if !appState.subscriptionService.isPro {
                         Button("Pro") {
@@ -186,6 +203,91 @@ public struct TodayView: View {
             .padding(20)
             .fajrGroup()
         }
+    }
+
+    // MARK: - 7-Day Fajr Streak Card (Always Visible, Taps to 30-Day Log)
+
+    private var fajrStreakCard: some View {
+        let days = recentSevenFajrDays
+        let subtitleText: String = {
+            if appState.preferences.excusedModeEnabled {
+                return "Streak paused · Tap for 30-day log"
+            }
+            if fajrStreak == 0 {
+                return "Tap Fajr below to start your streak"
+            }
+            if longestFajrStreak > fajrStreak {
+                return "Best \(longestFajrStreak)d · Tap for 30-day log"
+            }
+            return "Personal best · Tap for 30-day log"
+        }()
+
+        return Button {
+            HapticEngine.light()
+            appState.openStreakHistory()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Image(systemName: fajrStreak > 0 ? "flame.fill" : "flame")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(fajrStreak > 0 ? FajrTheme.accent : FajrTheme.textTertiary)
+                        Text(fajrStreak == 1 ? "1-Day Fajr Streak" : "\(fajrStreak)-Day Fajr Streak")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(FajrTheme.textPrimary)
+                            .lineLimit(1)
+                    }
+                    Text(subtitleText)
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 5) {
+                    ForEach(days) { day in
+                        VStack(spacing: 3) {
+                            ZStack {
+                                Circle()
+                                    .fill(
+                                        day.isCompleted
+                                            ? FajrTheme.sage
+                                            : (day.isExcused ? FajrTheme.shieldSlate.opacity(0.28) : FajrTheme.surfaceElevated)
+                                    )
+                                    .frame(width: 19, height: 19)
+
+                                if day.isToday && !day.isCompleted {
+                                    Circle()
+                                        .stroke(FajrTheme.accent, lineWidth: 1.25)
+                                        .frame(width: 19, height: 19)
+                                }
+
+                                if day.isCompleted {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.white)
+                                } else if day.isExcused {
+                                    Circle()
+                                        .fill(FajrTheme.shieldSlate)
+                                        .frame(width: 5, height: 5)
+                                }
+                            }
+
+                            Text(day.weekdayInitial)
+                                .font(.system(size: 9, weight: day.isToday ? .semibold : .regular))
+                                .foregroundStyle(day.isToday ? FajrTheme.accent : FajrTheme.textTertiary)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+            .fajrGroup()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(fajrStreak) day Fajr streak. Open 30-day log.")
     }
 
     // MARK: - Ramadan Progress Strip
