@@ -687,55 +687,56 @@ public struct OnboardingView: View {
             .first
             .map { String($0).uppercased() } ?? "Y"
 
-        return VStack(alignment: .leading, spacing: 22) {
+        return VStack(alignment: .leading, spacing: 30) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Fajr is easier together.")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
-                Text("Select friends or family from your Contacts to invite into your FajrClub circle. You can always skip and do this later.")
+                Text("Pick friends or family from Contacts to invite to your Fajr circle. You can always skip and do this later.")
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
-            // Quiet architectural Dawn Circle preview card
-            VStack(spacing: 18) {
+            // Floating Dawn Circle visual directly on canvas
+            VStack(spacing: 24) {
                 HStack(spacing: 18) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         ZStack {
                             Circle()
-                                .fill(FajrTheme.sage.opacity(0.16))
-                                .frame(width: 52, height: 52)
+                                .fill(FajrTheme.sage.opacity(0.14))
+                                .frame(width: 56, height: 56)
                             Circle()
                                 .stroke(FajrTheme.sage, lineWidth: 1.75)
-                                .frame(width: 52, height: 52)
+                                .frame(width: 56, height: 56)
                             Text(userInitial)
                                 .font(.headline.weight(.semibold))
                                 .foregroundStyle(FajrTheme.sage)
                         }
                         Text("You")
-                            .font(.caption)
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(FajrTheme.textPrimary)
                     }
 
                     ForEach(0..<3, id: \.self) { index in
                         let lit = index < invitedFriendsCount
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             ZStack {
                                 Circle()
-                                    .fill(lit ? FajrTheme.accent.opacity(0.14) : FajrTheme.surfaceElevated)
-                                    .frame(width: 52, height: 52)
+                                    .fill(lit ? FajrTheme.accent.opacity(0.14) : FajrTheme.surface)
+                                    .frame(width: 56, height: 56)
                                 if lit {
                                     Circle()
                                         .stroke(FajrTheme.accent, lineWidth: 1.5)
-                                        .frame(width: 52, height: 52)
+                                        .frame(width: 56, height: 56)
                                     Image(systemName: "checkmark")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(FajrTheme.accent)
                                 } else {
                                     Circle()
-                                        .stroke(FajrTheme.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                                        .frame(width: 52, height: 52)
+                                        .stroke(FajrTheme.borderStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                                        .frame(width: 56, height: 56)
                                     Image(systemName: "plus")
                                         .font(.subheadline)
                                         .foregroundStyle(FajrTheme.textTertiary)
@@ -750,22 +751,19 @@ public struct OnboardingView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, 4)
+                .padding(.vertical, 16)
 
-                FajrHairline()
-
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Image(systemName: "lock")
+                        .font(.caption)
+                        .foregroundStyle(FajrTheme.textTertiary)
+                    Text("Only the contacts you choose open in Messages. Nothing is uploaded.")
                         .font(.footnote)
                         .foregroundStyle(FajrTheme.textTertiary)
-                    Text("Only the contacts you tap are opened in Messages. Nothing is uploaded or stored.")
-                        .font(.footnote)
-                        .foregroundStyle(FajrTheme.textSecondary)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
             }
-            .padding(18)
-            .fajrGroup()
 
             if let contactInviteStatus {
                 HStack(spacing: 8) {
@@ -776,13 +774,13 @@ public struct OnboardingView: View {
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(FajrTheme.sage)
                 }
-                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }
 
-    // MARK: - Step 8: Personalized Fajr Plan Summary
+    // MARK: - Step 8: Calm Ready Summary
 
     private var stepEightPlanSummary: some View {
         let nextFajrAlarm = appState.tomorrowSchedule.fajr.addingTimeInterval(
@@ -792,10 +790,23 @@ public struct OnboardingView: View {
             forFajrAlarm: nextFajrAlarm,
             cycles: appState.preferences.sleepCycleGoal
         )
+        let shield = appState.focusShieldService
+        let offsetValue: String = {
+            guard appState.preferences.fajrAlarmEnabled else { return "Off" }
+            let m = appState.preferences.fajrAlarmOffsetMinutes
+            if m == 0 { return "At Fajr" }
+            return m < 0 ? "\(abs(m))m early" : "+\(m)m"
+        }()
+        let shieldValue: String = {
+            if shield.isAuthorized && !shield.selectionSummary.isEmpty && shield.config.salahWindowEnabled {
+                return "\(shield.config.salahWindowMinutes)m · \(shield.selectionSummary.totalCount) \(shield.selectionSummary.totalCount == 1 ? "app" : "items")"
+            }
+            return "Set up anytime"
+        }()
 
-        return VStack(alignment: .leading, spacing: 20) {
+        return VStack(alignment: .leading, spacing: 26) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Your Fajr Plan")
+                Text("You're all set.")
                     .font(FajrType.editorialLarge)
                     .foregroundStyle(FajrTheme.textPrimary)
 
@@ -803,95 +814,59 @@ public struct OnboardingView: View {
                     .font(.subheadline)
                     .foregroundStyle(FajrTheme.textSecondary)
             }
+            .padding(.top, 8)
 
-            // Key Dawn & Bedtime Metrics
+            // Floating paired Dawn & Bedtime hero metrics directly on canvas
             HStack(spacing: 0) {
-                VStack(spacing: 3) {
+                VStack(spacing: 4) {
                     Text("Tomorrow's Fajr")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                     Text(FajrDateFormatting.timeString(nextFajrAlarm))
-                        .font(FajrType.metricValue)
+                        .font(.system(size: 32, weight: .light, design: .default).monospacedDigit())
                         .foregroundStyle(FajrTheme.accent)
                 }
                 .frame(maxWidth: .infinity)
 
-                Rectangle().fill(FajrTheme.separator).frame(width: 0.5, height: 34)
+                Rectangle()
+                    .fill(FajrTheme.separator)
+                    .frame(width: 0.75, height: 42)
 
-                VStack(spacing: 3) {
+                VStack(spacing: 4) {
                     Text("Target Bedtime")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(FajrTheme.textSecondary)
                     Text(FajrDateFormatting.timeString(bedtime))
-                        .font(FajrType.metricValue)
+                        .font(.system(size: 32, weight: .light, design: .default).monospacedDigit())
                         .foregroundStyle(FajrTheme.textPrimary)
                 }
                 .frame(maxWidth: .infinity)
             }
-            .padding(.vertical, 16)
-            .fajrGroup()
+            .padding(.vertical, 12)
 
-            // Auto-configured highlights
-            let shield = appState.focusShieldService
-            let offsetValue: String = {
-                guard appState.preferences.fajrAlarmEnabled else { return "Off" }
-                let m = appState.preferences.fajrAlarmOffsetMinutes
-                if m == 0 { return "At Fajr" }
-                return m < 0 ? "\(abs(m)) min early" : "+\(m) min"
-            }()
-            let shieldValue: String = {
-                if shield.isAuthorized && !shield.selectionSummary.isEmpty && shield.config.salahWindowEnabled {
-                    return "\(shield.config.salahWindowMinutes)m · \(shield.selectionSummary.totalCount) \(shield.selectionSummary.totalCount == 1 ? "app" : "items")"
-                }
-                return "Set up anytime"
-            }()
-
+            // Single clean summary list
             VStack(spacing: 0) {
                 planRow(
+                    icon: "alarm",
                     title: "Fajr Alarm",
                     value: appState.preferences.fajrAlarmEnabled
                         ? "\(appState.preferences.alarmTone.displayName) · \(offsetValue)"
                         : "Off"
                 )
-                FajrHairline(leadingInset: 16)
-                planRow(title: "Focus Shield", value: shieldValue)
-                FajrHairline(leadingInset: 16)
+                FajrHairline(leadingInset: 46)
                 planRow(
-                    title: "Fajr Last Call",
-                    value: "\(appState.preferences.preSunriseLastCallMinutes) min before Sunrise"
+                    icon: "shield",
+                    title: "Prayer Focus",
+                    value: shieldValue
                 )
-                FajrHairline(leadingInset: 16)
+                FajrHairline(leadingInset: 46)
                 planRow(
-                    title: "Bedtime Reminder",
-                    value: appState.preferences.bedtimeWindDownReminderEnabled ? "On (15m before)" : "Off"
+                    icon: "sunrise",
+                    title: "Fajr Last Call",
+                    value: "\(appState.preferences.preSunriseLastCallMinutes)m before Sunrise"
                 )
             }
             .fajrGroup()
-
-            // Quick 5-second test button
-            Button {
-                let effectiveMission: WakeMissionType = (appState.preferences.wakeMission.isPro && !appState.subscriptionService.isPro)
-                    ? .tapAwake
-                    : appState.preferences.wakeMission
-                Task {
-                    await appState.alarmService.scheduleFiveSecondTestAlarm(
-                        mission: effectiveMission,
-                        failsafeEnabled: effectiveMission != .none && appState.preferences.failsafeReRingEnabled && appState.subscriptionService.isPro,
-                        tone: appState.preferences.alarmTone
-                    ) {
-                        if effectiveMission != .none {
-                            appState.openWakeMission(mission: effectiveMission)
-                        }
-                    }
-                }
-            } label: {
-                if let remaining = appState.alarmService.testAlarmCountdownRemaining {
-                    Label("Ringing in \(remaining)s...", systemImage: "bell")
-                } else {
-                    Label("Test Silent-Mode Alarm (5s)", systemImage: "bell")
-                }
-            }
-            .buttonStyle(FajrSecondaryButtonStyle())
 
             // Discreet optional partner code disclosure
             if showPartnerCodeField {
@@ -939,24 +914,32 @@ public struct OnboardingView: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(FajrTheme.textSecondary)
+                .foregroundStyle(FajrTheme.textTertiary)
                 .frame(maxWidth: .infinity, alignment: .center)
             }
         }
     }
 
-    private func planRow(title: String, value: String) -> some View {
-        HStack {
+    private func planRow(icon: String, title: String, value: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(FajrTheme.accent)
+                .frame(width: 20)
+
             Text(title)
                 .font(.subheadline)
                 .foregroundStyle(FajrTheme.textSecondary)
+
             Spacer()
+
             Text(value)
                 .font(.subheadline.weight(.medium).monospacedDigit())
                 .foregroundStyle(FajrTheme.textPrimary)
+                .lineLimit(1)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.vertical, 14)
     }
 
     // MARK: - Optional Calculation Method Override Sheet
