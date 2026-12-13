@@ -3,14 +3,176 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// Ensures `UNUserNotificationCenter.current().delegate` is installed synchronously before
-/// `didFinishLaunchingWithOptions` returns so cold-launch notification taps never drop or crash.
+/// Ensures a `BGTask` calls `setTaskCompleted(success:)` at most once across normal
+/// completion and background-queue expiration handlers, with zero `@MainActor` isolation
+/// traps under Swift 6.
+public final class BackgroundTaskCompletionGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completed = false
+    private let onComplete: @Sendable (Bool) -> Void
+
+    public init(onComplete: @escaping @Sendable (Bool) -> Void) {
+        self.onComplete = onComplete
+    }
+
+    @discardableResult
+    public func completeOnce(success: Bool) -> Bool {
+        lock.lock()
+        guard !completed else {
+            lock.unlock()
+            return false
+        }
+        completed = true
+        lock.unlock()
+        onComplete(success)
+        return true
+    }
+}
+
+/// Minimal abstraction over `BGAppRefreshTask` so background-queue dispatch and
+/// expiration handling can be verified directly in Swift 6 unit tests.
+public protocol BackgroundRefreshTaskProtocol: AnyObject {
+    var expirationHandler: (() -> Void)? { get set }
+    func setTaskCompleted(success: Bool)
+}
+
+extension BGAppRefreshTask: BackgroundRefreshTaskProtocol {}
+
+/// Non-isolated coordinator for `BGAppRefreshTask` registration, scheduling, and execution.
+///
+/// Keeping registration plus the `BGTaskScheduler` launch and expiration closures strictly
+/// outside `@MainActor` prevents Swift 6 from emitting `_dispatch_assert_queue_fail` crashes
+/// when iOS wakes FajrClub on a background GCD queue while the app is closed.
+public final class BackgroundRefreshCoordinator: @unchecked Sendable {
+    public static let shared = BackgroundRefreshCoordinator()
+
+    private let registrationLock = NSLock()
+    private var hasRegistered = false
+
+    private init() {}
+
+    /// Registers the background app refresh launch handler idempotently.
+    /// Must be invoked synchronously before `application(_:didFinishLaunchingWithOptions:)` returns.
+    public nonisolated func register() {
+        registrationLock.lock()
+        guard !hasRegistered else {
+            registrationLock.unlock()
+            return
+        }
+        hasRegistered = true
+        registrationLock.unlock()
+
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: AppConstants.refreshTaskIdentifier,
+            using: nil
+        ) { task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Self.shared.handleBackgroundRefresh(refreshTask)
+        }
+    }
+
+    public nonisolated func scheduleNextRefresh(after interval: TimeInterval = 6 * 3600) {
+        let request = BGAppRefreshTaskRequest(identifier: AppConstants.refreshTaskIdentifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: interval)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    public nonisolated func handleBackgroundRefresh(
+        _ task: any BackgroundRefreshTaskProtocol,
+        scheduleNext: Bool = true,
+        workOperation: (@Sendable () async -> Bool)? = nil
+    ) {
+        if scheduleNext {
+            scheduleNextRefresh()
+        }
+
+        nonisolated(unsafe) let refreshTask = task
+        let gate = BackgroundTaskCompletionGate { success in
+            refreshTask.setTaskCompleted(success: success)
+        }
+
+        let runWork: @Sendable () async -> Bool = workOperation ?? {
+            await Self.performDefaultRefreshWork()
+        }
+
+        let work = Task {
+            let succeeded = await runWork()
+            gate.completeOnce(success: succeeded && !Task.isCancelled)
+        }
+
+        refreshTask.expirationHandler = {
+            work.cancel()
+            gate.completeOnce(success: false)
+        }
+    }
+
+    @MainActor
+    private static func performDefaultRefreshWork() async -> Bool {
+        guard !Task.isCancelled else { return false }
+
+        let prefs = UserPreferencesStore.load()
+        guard prefs.hasCompletedOnboarding else {
+            return true
+        }
+
+        let engine = PrayerEngine()
+        let isPro = FocusShieldStateStore.cachedIsPro
+        let location = prefs.manualLocation
+            ?? SharedLastGPSLocationStore.load()
+            ?? SharedScheduleSnapshotStore.load()?.schedule.location
+            ?? .chapelHill
+
+        let alarmService = FajrAlarmService(observeSystemUpdates: false)
+        await alarmService.syncRollingSchedule(
+            engine: engine,
+            location: location,
+            preferences: prefs,
+            isPro: isPro
+        )
+        guard !Task.isCancelled else { return false }
+
+        let notificationService = PrayerNotificationService(registerAsDelegate: false)
+        await notificationService.syncPrayerReminders(
+            engine: engine,
+            location: location,
+            preferences: prefs
+        )
+        guard !Task.isCancelled else { return false }
+
+        let computed = engine.nextPrayer(
+            after: .now,
+            location: location,
+            method: prefs.calculationMethod,
+            madhhab: prefs.asrMadhhab,
+            highLatitudeRule: prefs.highLatitudeRule,
+            adjustments: prefs.adjustments
+        )
+        let focusShield = FocusShieldService()
+        focusShield.syncSchedules(
+            todaySchedule: computed.today,
+            tomorrowSchedule: computed.tomorrow,
+            isPro: isPro,
+            excusedPaused: prefs.excusedModeEnabled && prefs.pauseShieldWhenExcused,
+            fajrOffsetMinutes: prefs.fajrAlarmOffsetMinutes
+        )
+
+        return !Task.isCancelled
+    }
+}
+
+/// Ensures `UNUserNotificationCenter.current().delegate` and `BGTaskScheduler` handlers
+/// are installed synchronously before `didFinishLaunchingWithOptions` returns so cold-launch
+/// notification taps and silent background refreshes never drop or crash.
 public final class FajrClubAppDelegate: NSObject, UIApplicationDelegate {
     public func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         NotificationCenterDelegateBridge.shared.install()
+        BackgroundRefreshCoordinator.shared.register()
         return true
     }
 }
@@ -21,9 +183,7 @@ public struct FajrClubApp: App {
     @State private var appState = AppState()
     @Environment(\.scenePhase) private var scenePhase
 
-    public init() {
-        registerBackgroundRefresh()
-    }
+    public init() {}
 
     public var body: some Scene {
         WindowGroup {
@@ -38,7 +198,7 @@ public struct FajrClubApp: App {
                     #if DEBUG
                     applyPostBootstrapDebugPreviewIfPresent()
                     #endif
-                    scheduleNextBackgroundRefresh()
+                    BackgroundRefreshCoordinator.shared.scheduleNextRefresh()
                 }
                 .onOpenURL { url in
                     appState.handleDeepLink(url)
@@ -60,79 +220,11 @@ public struct FajrClubApp: App {
                             await appState.refreshLiveActivityIfRunning(fajrStreak: appState.lastKnownFajrStreak)
                         }
                     } else if newPhase == .background {
-                        scheduleNextBackgroundRefresh()
+                        BackgroundRefreshCoordinator.shared.scheduleNextRefresh()
                     }
                 }
         }
         .modelContainer(for: DailyPrayerLog.self)
-    }
-
-    private func registerBackgroundRefresh() {
-        BGTaskScheduler.shared.register(
-            forTaskWithIdentifier: AppConstants.refreshTaskIdentifier,
-            using: nil
-        ) { task in
-            guard let refreshTask = task as? BGAppRefreshTask else {
-                task.setTaskCompleted(success: false)
-                return
-            }
-            handleBackgroundRefresh(refreshTask)
-        }
-    }
-
-    private func handleBackgroundRefresh(_ task: BGAppRefreshTask) {
-        scheduleNextBackgroundRefresh()
-        let work = Task { @MainActor in
-            let prefs = UserPreferencesStore.load()
-            let engine = PrayerEngine()
-            let isPro = FocusShieldStateStore.cachedIsPro
-            let location = prefs.manualLocation
-                ?? SharedLastGPSLocationStore.load()
-                ?? SharedScheduleSnapshotStore.load()?.schedule.location
-                ?? .chapelHill
-
-            let alarmService = FajrAlarmService(observeSystemUpdates: false)
-            await alarmService.syncRollingSchedule(
-                engine: engine,
-                location: location,
-                preferences: prefs,
-                isPro: isPro
-            )
-
-            let notificationService = PrayerNotificationService(registerAsDelegate: false)
-            await notificationService.syncPrayerReminders(
-                engine: engine,
-                location: location,
-                preferences: prefs
-            )
-
-            let computed = engine.nextPrayer(
-                after: .now,
-                location: location,
-                method: prefs.calculationMethod,
-                madhhab: prefs.asrMadhhab,
-                highLatitudeRule: prefs.highLatitudeRule,
-                adjustments: prefs.adjustments
-            )
-            let focusShield = FocusShieldService()
-            focusShield.syncSchedules(
-                todaySchedule: computed.today,
-                tomorrowSchedule: computed.tomorrow,
-                isPro: isPro,
-                excusedPaused: prefs.excusedModeEnabled && prefs.pauseShieldWhenExcused,
-                fajrOffsetMinutes: prefs.fajrAlarmOffsetMinutes
-            )
-            task.setTaskCompleted(success: true)
-        }
-        task.expirationHandler = {
-            work.cancel()
-        }
-    }
-
-    private func scheduleNextBackgroundRefresh() {
-        let request = BGAppRefreshTaskRequest(identifier: AppConstants.refreshTaskIdentifier)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 3600)
-        try? BGTaskScheduler.shared.submit(request)
     }
 
     #if DEBUG
