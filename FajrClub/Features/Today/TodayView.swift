@@ -900,7 +900,7 @@ private struct FajrStreakShareCardSheet: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(secondary)
                 Spacer()
-                Text("fajrclub.app")
+                Text("FajrClub · App Store")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(copper)
             }
