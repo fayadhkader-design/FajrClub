@@ -285,4 +285,131 @@ final class AlarmAndSnapshotTests: XCTestCase {
         XCTAssertTrue(seven[4].isCompleted)
         XCTAssertFalse(seven[0].isCompleted)
     }
+
+    func testBackgroundRefreshCoordinatorRunsSafelyFromBackgroundQueue() async {
+        let mockTask = MockBackgroundRefreshTask()
+        let completed = expectation(description: "Background refresh completes once on background dispatch")
+        mockTask.onComplete = { _ in
+            completed.fulfill()
+        }
+
+        // Simulate iOS invoking BGTaskScheduler's launchHandler on a non-main GCD queue.
+        DispatchQueue.global(qos: .background).async {
+            BackgroundRefreshCoordinator.shared.handleBackgroundRefresh(
+                mockTask,
+                scheduleNext: false
+            ) {
+                await Task.yield()
+                return true
+            }
+        }
+
+        await fulfillment(of: [completed], timeout: 3.0)
+        XCTAssertEqual(mockTask.completionHistory, [true])
+    }
+
+    func testBackgroundRefreshExpirationHandlerRunsFromBackgroundQueueAndCompletesOnce() async {
+        let mockTask = MockBackgroundRefreshTask()
+        let started = expectation(description: "Background work started")
+        let expired = expectation(description: "Task completed once with false on expiration")
+        mockTask.onComplete = { _ in
+            expired.fulfill()
+        }
+
+        DispatchQueue.global(qos: .background).async {
+            BackgroundRefreshCoordinator.shared.handleBackgroundRefresh(
+                mockTask,
+                scheduleNext: false
+            ) {
+                started.fulfill()
+                try? await Task.sleep(for: .seconds(5))
+                return !Task.isCancelled
+            }
+        }
+
+        await fulfillment(of: [started], timeout: 3.0)
+
+        // Simulate iOS firing expirationHandler from another background queue.
+        DispatchQueue.global(qos: .utility).async {
+            mockTask.expirationHandler?()
+        }
+
+        await fulfillment(of: [expired], timeout: 3.0)
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(
+            mockTask.completionHistory,
+            [false],
+            "Expiration must cancel work and call setTaskCompleted(success: false) strictly once"
+        )
+    }
+
+    func testBackgroundTaskCompletionGateIsOneShotAcrossConcurrentThreads() {
+        let collector = LockedBoolCollector()
+        let gate = BackgroundTaskCompletionGate { success in
+            collector.append(success)
+        }
+
+        let group = DispatchGroup()
+        for i in 0..<16 {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                gate.completeOnce(success: i.isMultiple(of: 2))
+                group.leave()
+            }
+        }
+
+        XCTAssertEqual(group.wait(timeout: .now() + 3.0), .success)
+        XCTAssertEqual(collector.values.count, 1, "Completion gate must invoke setTaskCompleted at most once")
+    }
+}
+
+private final class LockedBoolCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [Bool] = []
+
+    func append(_ value: Bool) {
+        lock.lock()
+        storage.append(value)
+        lock.unlock()
+    }
+
+    var values: [Bool] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
+}
+
+private final class MockBackgroundRefreshTask: BackgroundRefreshTaskProtocol, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _expirationHandler: (() -> Void)?
+    private var _completionHistory: [Bool] = []
+    var onComplete: (@Sendable (Bool) -> Void)?
+
+    var expirationHandler: (() -> Void)? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _expirationHandler
+        }
+        set {
+            lock.lock()
+            _expirationHandler = newValue
+            lock.unlock()
+        }
+    }
+
+    var completionHistory: [Bool] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _completionHistory
+    }
+
+    func setTaskCompleted(success: Bool) {
+        lock.lock()
+        _completionHistory.append(success)
+        let callback = onComplete
+        lock.unlock()
+        callback?(success)
+    }
 }
