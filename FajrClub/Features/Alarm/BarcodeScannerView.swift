@@ -165,13 +165,13 @@ private final class BarcodeCameraViewController: UIViewController, AVCaptureMeta
         case .authorized:
             configureAndRun()
         case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                DispatchQueue.main.async {
-                    if granted {
-                        self?.configureAndRun()
-                    } else {
-                        self?.onPermissionDenied?()
-                    }
+            Task { @MainActor [weak self] in
+                let granted = await AVCaptureDevice.requestAccess(for: .video)
+                guard let self else { return }
+                if granted {
+                    self.configureAndRun()
+                } else {
+                    self.onPermissionDenied?()
                 }
             }
         default:
